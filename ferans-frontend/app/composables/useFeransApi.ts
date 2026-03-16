@@ -1,0 +1,94 @@
+export interface ApiCategory {
+  id: number
+  nombre: string
+  slug: string
+}
+
+export interface ApiProduct {
+  id: number
+  nombre: string
+  slug: string
+  descripcion: string | null
+  descripcion_corta: string | null
+  precio: string | number
+  genero: 'Hombre' | 'Mujer' | 'Unisex'
+  imagen_principal: string | null
+  destacado: boolean
+  categoria?: ApiCategory
+  variantes?: Array<{
+    id: number
+    etiqueta: string
+    stock: number
+  }>
+}
+
+export interface ApiOrderTracking {
+  numero: string
+  estado: 'Pendiente' | 'Confirmado' | 'Preparando' | 'Enviado' | 'Entregado' | 'Cancelado'
+  estado_pago: 'Pendiente' | 'Verificado' | 'Rechazado'
+  metodo_pago: 'Transferencia' | 'Contra entrega' | 'WhatsApp' | 'PayPal'
+  total: string | number
+  createdAt: string
+}
+
+interface ProductListResponse {
+  results: ApiProduct[]
+}
+
+export const useFeransApi = () => {
+  const config = useRuntimeConfig()
+
+  const apiFetch = <T>(path: string, options?: Parameters<typeof $fetch<T>>[1]) => {
+    return $fetch<T>(`${config.public.apiBase}${path}`, options)
+  }
+
+  const getProducts = async (params?: Record<string, string | number | boolean>) => {
+    const query = new URLSearchParams()
+
+    if (params) {
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== '' && value !== undefined && value !== null && value !== false) {
+          query.set(key, String(value))
+        }
+      }
+    }
+
+    const suffix = query.toString() ? `?${query}` : ''
+    return apiFetch<ProductListResponse>(`/productos${suffix}`)
+  }
+
+  const getProductBySlug = async (slug: string) => apiFetch<ApiProduct>(`/productos/${slug}`)
+
+  const createOrder = async (payload: {
+    cliente: { nombre: string; telefono: string; email?: string; direccion?: string; ciudad?: string }
+    items: Array<{ producto_id: number; cantidad: number; variante_id?: number | null }>
+    metodo_pago: 'Transferencia' | 'Contra entrega' | 'WhatsApp' | 'PayPal'
+    direccion_entrega?: string
+    notas?: string
+  }) => {
+    return apiFetch<{ numero: string; total: number | string }>('/pedidos', {
+      method: 'POST',
+      body: payload
+    })
+  }
+
+  const trackOrder = async (numero: string) => apiFetch<ApiOrderTracking>(`/pedidos/${numero}/seguimiento`)
+
+  const uploadPaymentProof = async (numero: string, file: File) => {
+    const formData = new FormData()
+    formData.append('comprobante', file)
+
+    return apiFetch<{ url: string; pedidoNumero: string }>(`/pedidos/${numero}/comprobante`, {
+      method: 'POST',
+      body: formData
+    })
+  }
+
+  return {
+    getProducts,
+    getProductBySlug,
+    createOrder,
+    trackOrder,
+    uploadPaymentProof
+  }
+}

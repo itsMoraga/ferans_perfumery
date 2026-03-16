@@ -1,0 +1,14 @@
+{
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c yellow,cyan \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm run dev --prefix ferans-backend",
+    "dev:frontend": "npm run dev --prefix ferans-frontend"
+  },
+  "dependencies": {
+    "@pinia/nuxt": "^0.11.3",
+    "pinia": "^3.0.4"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
