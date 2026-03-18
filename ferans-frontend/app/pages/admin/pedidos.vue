@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { useAdminAuth } from '~/composables/useAdminAuth'
-import { useFeransApi } from '~/composables/useFeransApi'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAdminAuth()
-const { despacharPedido } = useFeransApi()
 
 if (!auth.isAuthenticated.value) {
   await router.replace('/admin/login')
@@ -114,9 +112,12 @@ const confirmarDespacho = async () => {
   despachoModal.loading = true
   despachoModal.error = ''
   try {
-    await despacharPedido(despachoModal.numero, {
-      numero_guia: despachoModal.numero_guia.trim(),
-      empresa_envio: despachoModal.empresa_envio.trim() || undefined,
+    await auth.authFetch(`/pedidos/${despachoModal.numero}/despachar`, {
+      method: 'PATCH',
+      body: {
+        numero_guia: despachoModal.numero_guia.trim(),
+        empresa_envio: despachoModal.empresa_envio.trim() || undefined,
+      },
     })
     despachoModal.open = false
     await refresh()
