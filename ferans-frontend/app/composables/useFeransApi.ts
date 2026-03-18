@@ -84,11 +84,26 @@ export const useFeransApi = () => {
     })
   }
 
+  const paypalCreateOrder = async (numeroPedido: string) => {
+    return apiFetch<{ orderId: string }>(`/pagos/paypal/create-order/${numeroPedido}`, {
+      method: 'POST'
+    })
+  }
+
+  const paypalCaptureOrder = async (orderId: string, numeroPedido: string) => {
+    return apiFetch<{ status: string; estado_pago: string; pedido: string }>(
+      `/pagos/paypal/capture-order/${orderId}`,
+      { method: 'POST', body: { numeroPedido } }
+    )
+  }
+
   return {
     getProducts,
     getProductBySlug,
     createOrder,
     trackOrder,
-    uploadPaymentProof
+    uploadPaymentProof,
+    paypalCreateOrder,
+    paypalCaptureOrder
   }
 }
