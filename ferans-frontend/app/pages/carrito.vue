@@ -33,6 +33,7 @@ const paypalError = ref('')
 const onPaypalSuccess = (numeroPedido: string) => {
   paypalSuccess.value = true
   paypalError.value = ''
+  cart.clearCart()
 }
 
 const onPaypalError = (message: string) => {
@@ -87,7 +88,11 @@ const crearPedido = async () => {
     createdOrderNumber.value = response.numero
     paymentProofUploaded.value = false
     paymentProofError.value = ''
-    cart.clearCart()
+    // Para PayPal no vaciamos el carrito aún: los botones de pago
+    // necesitan los datos del pedido visibles. Se vacía en onPaypalSuccess.
+    if (metodoPago.value !== 'PayPal') {
+      cart.clearCart()
+    }
   } catch (error: unknown) {
     orderError.value = error instanceof Error ? error.message : 'No se pudo crear el pedido'
   } finally {
