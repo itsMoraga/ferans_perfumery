@@ -258,4 +258,48 @@ const estadoActualizado = async (pedido, estadoAnterior) => {
   await enviar(cliente.email, `Tu pedido ${pedido.numero} — ${pedido.estado}`, html);
 };
 
-module.exports = { pedidoRecibido, pagoConfirmado, estadoActualizado };
+/**
+ * Email especial cuando el pedido es despachado con número de guía.
+ *
+ * @param {object} pedido  Instancia Sequelize con cliente incluido (estado ya = 'Enviado')
+ */
+const pedidoEnviado = async (pedido) => {
+  const { cliente } = pedido;
+  if (!cliente?.email) return;
+
+  const guiaInfo = pedido.empresa_envio
+    ? `<strong>${pedido.empresa_envio}</strong> — Guía: <strong>${pedido.numero_guia}</strong>`
+    : `Guía: <strong>${pedido.numero_guia}</strong>`;
+
+  const html = wrapLayout(`
+    <h2 style="margin:0 0 4px;color:#3a2a1a;font-size:20px;">¡Tu pedido está en camino! 🚚</h2>
+    <p style="margin:0 0 20px;color:#6b5040;font-size:15px;">Hola ${cliente.nombre}, tu pedido fue despachado.</p>
+
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td style="padding:16px;background:#faf6f2;border-radius:6px;text-align:center;">
+          <p style="margin:0;font-size:13px;color:#8B5E3C;font-weight:600;text-transform:uppercase;">Pedido</p>
+          <p style="margin:4px 0 8px;font-size:24px;font-weight:700;color:#3a2a1a;">${pedido.numero}</p>
+          ${badge('Enviado', '#6a1b9a')}
+        </td>
+      </tr>
+    </table>
+
+    <div style="margin:20px 0;padding:16px;background:#f3ebfa;border-left:4px solid #6a1b9a;border-radius:4px;">
+      <p style="margin:0;font-size:13px;color:#6a1b9a;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Datos de envío</p>
+      <p style="margin:8px 0 0;font-size:15px;color:#3a2a1a;">${guiaInfo}</p>
+      <p style="margin:8px 0 0;font-size:13px;color:#6b5040;">
+        Usa este número de guía para rastrear tu paquete directamente con la empresa de transporte.
+      </p>
+    </div>
+
+    <p style="margin:0;font-size:14px;color:#6b5040;">
+      Una vez recibas tu pedido, te llegará otra notificación. 🌸
+    </p>
+    <p style="margin:16px 0 0;font-size:14px;color:#6b5040;">Gracias por tu compra en Ferans Perfumery.</p>
+  `);
+
+  await enviar(cliente.email, `Tu pedido ${pedido.numero} fue despachado — Ferans Perfumery`, html);
+};
+
+module.exports = { pedidoRecibido, pagoConfirmado, estadoActualizado, pedidoEnviado };

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useAdminAuth } from '~/composables/useAdminAuth'
+import { useFeransApi } from '~/composables/useFeransApi'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAdminAuth()
+const { despacharPedido } = useFeransApi()
 
 if (!auth.isAuthenticated.value) {
   await router.replace('/admin/login')
@@ -85,6 +87,45 @@ const activeFilterChips = computed(() => {
 
 const updatingOrder = ref('')
 const payingOrder = ref('')
+
+// Modal despacho
+const despachoModal = reactive({
+  open: false,
+  numero: '',
+  numero_guia: '',
+  empresa_envio: '',
+  loading: false,
+  error: '',
+})
+
+const abrirDespacho = (numero: string) => {
+  despachoModal.numero = numero
+  despachoModal.numero_guia = ''
+  despachoModal.empresa_envio = ''
+  despachoModal.error = ''
+  despachoModal.open = true
+}
+
+const confirmarDespacho = async () => {
+  if (!despachoModal.numero_guia.trim()) {
+    despachoModal.error = 'El número de guía es obligatorio'
+    return
+  }
+  despachoModal.loading = true
+  despachoModal.error = ''
+  try {
+    await despacharPedido(despachoModal.numero, {
+      numero_guia: despachoModal.numero_guia.trim(),
+      empresa_envio: despachoModal.empresa_envio.trim() || undefined,
+    })
+    despachoModal.open = false
+    await refresh()
+  } catch {
+    despachoModal.error = 'No se pudo despachar el pedido. Intenta de nuevo.'
+  } finally {
+    despachoModal.loading = false
+  }
+}
 
 const changeStatus = async (numero: string, estado: 'Pendiente' | 'Confirmado' | 'Preparando' | 'Enviado' | 'Entregado' | 'Cancelado') => {
   updatingOrder.value = numero
@@ -266,7 +307,7 @@ const statusClass: Record<string, string> = {
         <div class="mt-4 flex flex-wrap gap-2">
           <button type="button" class="button-soft" :disabled="updatingOrder === order.numero" @click="changeStatus(order.numero, 'Confirmado')">Confirmar</button>
           <button type="button" class="button-soft" :disabled="updatingOrder === order.numero" @click="changeStatus(order.numero, 'Preparando')">Preparando</button>
-          <button type="button" class="button-soft" :disabled="updatingOrder === order.numero" @click="changeStatus(order.numero, 'Enviado')">Enviado</button>
+          <button type="button" class="button-soft" :disabled="updatingOrder === order.numero" @click="abrirDespacho(order.numero)">Enviado</button>
           <button type="button" class="button-soft" :disabled="updatingOrder === order.numero" @click="changeStatus(order.numero, 'Entregado')">Entregado</button>
           <button
             v-if="order.metodo_pago === 'Transferencia'"
@@ -298,5 +339,51 @@ const statusClass: Record<string, string> = {
         <button type="button" class="button-soft" :disabled="page >= totalPages" @click="goNext">Siguiente</button>
       </div>
     </div>
+
+    <!-- Modal: despachar pedido con número de guía -->
+    <Teleport to="body">
+      <div
+        v-if="despachoModal.open"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        @click.self="despachoModal.open = false"
+      >
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <h2 class="text-lg font-black text-stone-900">Despachar pedido</h2>
+          <p class="mt-1 text-sm text-stone-600">Ingresa los datos de envío para marcar el pedido como <strong>Enviado</strong> y notificar al cliente.</p>
+
+          <div class="mt-5 space-y-4">
+            <div>
+              <label class="block text-sm font-semibold text-stone-700">Número de guía <span class="text-rose-500">*</span></label>
+              <input
+                v-model="despachoModal.numero_guia"
+                type="text"
+                placeholder="Ej: 1Z999AA10123456784"
+                class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-stone-500 focus:outline-none"
+                @keyup.enter="confirmarDespacho"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-stone-700">Empresa de envío <span class="text-stone-400 font-normal">(opcional)</span></label>
+              <input
+                v-model="despachoModal.empresa_envio"
+                type="text"
+                placeholder="Ej: Urbano, Guatex, DHL"
+                class="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-stone-500 focus:outline-none"
+                @keyup.enter="confirmarDespacho"
+              />
+            </div>
+          </div>
+
+          <p v-if="despachoModal.error" class="mt-3 text-sm font-semibold text-rose-600">{{ despachoModal.error }}</p>
+
+          <div class="mt-6 flex gap-3">
+            <button type="button" class="button-brand flex-1" :disabled="despachoModal.loading" @click="confirmarDespacho">
+              {{ despachoModal.loading ? 'Despachando...' : 'Confirmar envío' }}
+            </button>
+            <button type="button" class="button-soft" :disabled="despachoModal.loading" @click="despachoModal.open = false">Cancelar</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>

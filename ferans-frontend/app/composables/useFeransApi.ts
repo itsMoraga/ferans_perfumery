@@ -29,6 +29,8 @@ export interface ApiOrderTracking {
   metodo_pago: 'Transferencia' | 'Contra entrega' | 'WhatsApp' | 'PayPal'
   total: string | number
   createdAt: string
+  numero_guia: string | null
+  empresa_envio: string | null
 }
 
 interface ProductListResponse {
@@ -74,6 +76,9 @@ export const useFeransApi = () => {
 
   const trackOrder = async (numero: string) => apiFetch<ApiOrderTracking>(`/pedidos/${numero}/seguimiento`)
 
+  const despacharPedido = async (numero: string, payload: { numero_guia: string; empresa_envio?: string }) =>
+    apiFetch<ApiOrderTracking>(`/pedidos/${numero}/despachar`, { method: 'PATCH', body: payload })
+
   const uploadPaymentProof = async (numero: string, file: File) => {
     const formData = new FormData()
     formData.append('comprobante', file)
@@ -102,6 +107,7 @@ export const useFeransApi = () => {
     getProductBySlug,
     createOrder,
     trackOrder,
+    despacharPedido,
     uploadPaymentProof,
     paypalCreateOrder,
     paypalCaptureOrder

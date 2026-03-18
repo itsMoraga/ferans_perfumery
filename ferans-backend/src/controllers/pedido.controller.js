@@ -262,4 +262,28 @@ const subirComprobante = catchAsync(async (req, res) => {
   res.status(httpStatus.CREATED).json(comprobante);
 });
 
-module.exports = { listar, obtener, crear, cambiarEstado, verificarPago, subirComprobante };
+const despachar = catchAsync(async (req, res) => {
+  const { numero_guia, empresa_envio } = req.body;
+
+  if (!numero_guia || !numero_guia.trim()) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'El número de guía es obligatorio');
+  }
+
+  const pedido = await Pedido.findOne({
+    where: { numero: req.params.numero },
+    include: [{ model: Cliente, as: 'cliente' }],
+  });
+  if (!pedido) throw new ApiError(httpStatus.NOT_FOUND, 'Pedido no encontrado');
+
+  await pedido.update({
+    estado: 'Enviado',
+    numero_guia: numero_guia.trim(),
+    empresa_envio: empresa_envio ? empresa_envio.trim() : null,
+  });
+
+  notificacion.pedidoEnviado(pedido);
+
+  res.json(pedido);
+});
+
+module.exports = { listar, obtener, crear, cambiarEstado, verificarPago, subirComprobante, despachar };
