@@ -35,6 +35,9 @@ export interface ApiOrderTracking {
 
 interface ProductListResponse {
   results: ApiProduct[]
+  page: number
+  totalPages: number
+  totalResults: number
 }
 
 export const useFeransApi = () => {
@@ -58,6 +61,8 @@ export const useFeransApi = () => {
     const suffix = query.toString() ? `?${query}` : ''
     return apiFetch<ProductListResponse>(`/productos${suffix}`)
   }
+
+  const getCategories = async () => apiFetch<ApiCategory[]>('/categorias')
 
   const getProductBySlug = async (slug: string) => apiFetch<ApiProduct>(`/productos/${slug}`)
 
@@ -111,6 +116,7 @@ export const useFeransApi = () => {
 
   return {
     getProducts,
+    getCategories,
     getProductBySlug,
     createOrder,
     validarCupon,
