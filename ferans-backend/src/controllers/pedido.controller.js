@@ -9,6 +9,7 @@ const Variante = require('../models/variante.model');
 const { ComprobantePago } = require('../models');
 const MovimientoInventario = require('../models/movimiento-inventario.model');
 const sequelize = require('../config/sequelize');
+const notificacion = require('../services/notificacion.service');
 
 // Generar numero correlativo FD-XXXX
 const generarNumero = async () => {
@@ -176,6 +177,17 @@ const crear = catchAsync(async (req, res) => {
     }
 
     await t.commit();
+
+    // Email de confirmación al cliente (fire-and-forget)
+    const pedidoConDetalles = await Pedido.findOne({
+      where: { id: pedido.id },
+      include: [
+        { model: Cliente, as: 'cliente' },
+        { model: DetallePedido, as: 'detalles', include: [{ model: Producto, as: 'producto' }, { model: Variante, as: 'variante' }] },
+      ],
+    });
+    notificacion.pedidoRecibido(pedidoConDetalles);
+
     res.status(httpStatus.CREATED).json({ numero: pedido.numero, total: pedido.total });
   } catch (err) {
     await t.rollback();
@@ -184,13 +196,23 @@ const crear = catchAsync(async (req, res) => {
 });
 
 const cambiarEstado = catchAsync(async (req, res) => {
-  const pedido = await Pedido.findOne({ where: { numero: req.params.numero } });
+  const pedido = await Pedido.findOne({
+    where: { numero: req.params.numero },
+    include: [{ model: Cliente, as: 'cliente' }],
+  });
   if (!pedido) throw new ApiError(httpStatus.NOT_FOUND, 'Pedido no encontrado');
 
   const estadosValidos = ['Pendiente', 'Confirmado', 'Preparando', 'Enviado', 'Entregado', 'Cancelado'];
   if (!estadosValidos.includes(req.body.estado)) throw new ApiError(httpStatus.BAD_REQUEST, 'Estado no válido');
 
+  const estadoAnterior = pedido.estado;
   await pedido.update({ estado: req.body.estado });
+
+  // Email de actualización al cliente (fire-and-forget)
+  if (estadoAnterior !== req.body.estado) {
+    notificacion.estadoActualizado(pedido, estadoAnterior);
+  }
+
   res.json(pedido);
 });
 
