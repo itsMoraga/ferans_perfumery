@@ -140,7 +140,7 @@ const crear = catchAsync(async (req, res) => {
         cantidad: item.cantidad,
         stock_anterior: stockAnterior,
         stock_nuevo: stockNuevo,
-        motivo: 'Venta por pedido',
+        motivo: metodo_pago === 'PayPal' ? 'Reserva PayPal – pendiente de pago' : 'Venta por pedido',
         referencia: null,
         producto_id: item.producto_id,
         variante_id: variante.id,

@@ -63,6 +63,14 @@ const captureOrder = catchAsync(async (req, res) => {
   const pedido = await Pedido.findOne({ where: { numero: numeroPedido } });
   if (!pedido) throw new ApiError(httpStatus.NOT_FOUND, 'Pedido no encontrado');
 
+  if (pedido.estado === 'Cancelado') {
+    throw new ApiError(httpStatus.CONFLICT, 'El pedido fue cancelado (reserva expirada). Crea un nuevo pedido.');
+  }
+
+  if (pedido.estado_pago === 'Verificado') {
+    throw new ApiError(httpStatus.CONFLICT, 'El pedido ya tiene un pago verificado.');
+  }
+
   let captureData;
   try {
     captureData = await paypalService.capturarOrden(req.params.orderId);
