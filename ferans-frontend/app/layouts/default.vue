@@ -14,6 +14,7 @@ const cart = useCartStore()
 
         <nav class="flex items-center gap-2 sm:gap-3">
           <NuxtLink to="/catalogo" class="button-soft">Catalogo</NuxtLink>
+          <NuxtLink to="/mis-pedidos" class="button-soft">Mis pedidos</NuxtLink>
           <NuxtLink to="/carrito" class="button-soft">Carrito ({{ cart.itemCount }})</NuxtLink>
           <NuxtLink to="/seguimiento" class="button-soft">Seguimiento</NuxtLink>
           <NuxtLink to="/admin/login" class="button-soft">Login admin</NuxtLink>
