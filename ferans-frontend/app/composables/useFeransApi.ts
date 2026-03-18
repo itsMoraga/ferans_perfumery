@@ -67,12 +67,19 @@ export const useFeransApi = () => {
     metodo_pago: 'Transferencia' | 'Contra entrega' | 'WhatsApp' | 'PayPal'
     direccion_entrega?: string
     notas?: string
+    codigo_cupon?: string
   }) => {
     return apiFetch<{ numero: string; total: number | string }>('/pedidos', {
       method: 'POST',
       body: payload
     })
   }
+
+  const validarCupon = async (codigo: string) =>
+    apiFetch<{ codigo: string; tipo: 'porcentaje' | 'monto_fijo'; valor: number }>('/cupones/validar', {
+      method: 'POST',
+      body: { codigo },
+    })
 
   const trackOrder = async (numero: string) => apiFetch<ApiOrderTracking>(`/pedidos/${numero}/seguimiento`)
 
@@ -106,6 +113,7 @@ export const useFeransApi = () => {
     getProducts,
     getProductBySlug,
     createOrder,
+    validarCupon,
     trackOrder,
     despacharPedido,
     uploadPaymentProof,

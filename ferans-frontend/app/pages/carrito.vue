@@ -5,8 +5,42 @@ import { useCartStore } from '~/stores/cart'
 const cart = useCartStore()
 const api = useFeransApi()
 
+// Cupón
+const codigoCupon = ref('')
+const cupon = ref<{ codigo: string; tipo: 'porcentaje' | 'monto_fijo'; valor: number } | null>(null)
+const cuponError = ref('')
+const validandoCupon = ref(false)
+
+const descuento = computed(() => {
+  if (!cupon.value) return 0
+  if (cupon.value.tipo === 'porcentaje') {
+    return Math.round(cart.subtotal * cupon.value.valor / 100 * 100) / 100
+  }
+  return Math.min(cupon.value.valor, cart.subtotal)
+})
+
+const aplicarCupon = async () => {
+  if (!codigoCupon.value.trim()) return
+  validandoCupon.value = true
+  cuponError.value = ''
+  cupon.value = null
+  try {
+    cupon.value = await api.validarCupon(codigoCupon.value.trim())
+  } catch (e: unknown) {
+    cuponError.value = e instanceof Error ? e.message : 'Cupón inválido'
+  } finally {
+    validandoCupon.value = false
+  }
+}
+
+const quitarCupon = () => {
+  cupon.value = null
+  codigoCupon.value = ''
+  cuponError.value = ''
+}
+
 const shipping = computed(() => (cart.subtotal >= 1500 ? 0 : 90))
-const total = computed(() => cart.subtotal + shipping.value)
+const total = computed(() => cart.subtotal + shipping.value - descuento.value)
 
 const customer = reactive({
   nombre: '',
@@ -64,6 +98,11 @@ const crearPedido = async () => {
     return
   }
 
+  if (metodoPago.value === 'PayPal' && !customer.email.trim()) {
+    orderError.value = 'El email es obligatorio para pagar con PayPal (necesitamos enviarte la confirmación)'
+    return
+  }
+
   loadingOrder.value = true
   orderError.value = ''
 
@@ -82,7 +121,8 @@ const crearPedido = async () => {
       })),
       metodo_pago: metodoPago.value,
       direccion_entrega: customer.direccion || undefined,
-      notas: notas.value || undefined
+      notas: notas.value || undefined,
+      codigo_cupon: cupon.value?.codigo || undefined
     })
 
     createdOrderNumber.value = response.numero
@@ -164,6 +204,29 @@ const subirComprobante = async () => {
 
       <aside class="card-surface p-5 space-y-4">
         <h2 class="text-lg font-black text-stone-900">Resumen</h2>
+        <div class="mt-3">
+          <label class="block text-xs font-semibold uppercase tracking-wide text-stone-500">¿Tienes un cupón?</label>
+          <div v-if="!cupon" class="mt-1 flex gap-2">
+            <input
+              v-model="codigoCupon"
+              type="text"
+              placeholder="CÓDIGO"
+              class="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase tracking-wide"
+              @keyup.enter="aplicarCupon"
+            />
+            <button type="button" class="button-soft" :disabled="validandoCupon" @click="aplicarCupon">
+              {{ validandoCupon ? '...' : 'Aplicar' }}
+            </button>
+          </div>
+          <div v-else class="mt-1 flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
+            <span class="text-sm font-semibold text-emerald-700">
+              {{ cupon.codigo }} —
+              {{ cupon.tipo === 'porcentaje' ? `${cupon.valor}% de descuento` : `L ${cupon.valor} de descuento` }}
+            </span>
+            <button type="button" class="text-xs font-semibold text-rose-600" @click="quitarCupon">Quitar</button>
+          </div>
+          <p v-if="cuponError" class="mt-1 text-xs text-rose-600">{{ cuponError }}</p>
+        </div>
         <dl class="mt-4 space-y-2 text-sm">
           <div class="flex justify-between">
             <dt>Subtotal</dt>
@@ -172,6 +235,10 @@ const subirComprobante = async () => {
           <div class="flex justify-between">
             <dt>Envio</dt>
             <dd>{{ shipping === 0 ? 'Gratis' : `L ${shipping}` }}</dd>
+          </div>
+          <div v-if="descuento > 0" class="flex justify-between text-emerald-700">
+            <dt>Descuento ({{ cupon?.codigo }})</dt>
+            <dd>- L {{ descuento.toLocaleString('es-HN') }}</dd>
           </div>
           <div class="flex justify-between border-t border-stone-200 pt-2 text-base font-black text-stone-900">
             <dt>Total</dt>
@@ -188,7 +255,7 @@ const subirComprobante = async () => {
           <div class="mt-3 space-y-2">
             <input v-model="customer.nombre" type="text" placeholder="Nombre completo" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
             <input v-model="customer.telefono" type="text" placeholder="Telefono" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-            <input v-model="customer.email" type="email" placeholder="Email (opcional)" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+            <input v-model="customer.email" type="email" :placeholder="metodoPago === 'PayPal' ? 'Email (requerido para PayPal)' : 'Email (opcional)'" :class="['w-full rounded-lg border px-3 py-2 text-sm', metodoPago === 'PayPal' && !customer.email ? 'border-amber-400 bg-amber-50' : 'border-stone-300']" />
             <input v-model="customer.ciudad" type="text" placeholder="Ciudad (opcional)" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
             <textarea v-model="customer.direccion" rows="2" placeholder="Direccion de entrega" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
             <select v-model="metodoPago" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">

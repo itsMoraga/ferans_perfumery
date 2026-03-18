@@ -10,6 +10,7 @@ const { ComprobantePago } = require('../models');
 const MovimientoInventario = require('../models/movimiento-inventario.model');
 const sequelize = require('../config/sequelize');
 const notificacion = require('../services/notificacion.service');
+const Cupon = require('../models/cupon.model');
 
 // Generar numero correlativo FD-XXXX
 const generarNumero = async () => {
@@ -82,7 +83,7 @@ const obtener = catchAsync(async (req, res) => {
 });
 
 const crear = catchAsync(async (req, res) => {
-  const { cliente, items, metodo_pago, direccion_entrega, notas } = req.body;
+  const { cliente, items, metodo_pago, direccion_entrega, notas, codigo_cupon } = req.body;
 
   const t = await sequelize.transaction();
   try {
@@ -152,6 +153,25 @@ const crear = catchAsync(async (req, res) => {
 
     const costoEnvio = subtotal >= 1500 ? 0 : 90;
 
+    // Aplicar cupón si viene en el body
+    let descuento = 0;
+    let cuponAplicado = null;
+    if (codigo_cupon) {
+      const codigoNorm = String(codigo_cupon).toUpperCase().trim();
+      const cupon = await Cupon.findOne({ where: { codigo: codigoNorm, activo: true }, transaction: t });
+      const hoy = new Date().toISOString().slice(0, 10);
+      const vigente = !cupon?.fecha_expiracion || hoy <= cupon.fecha_expiracion;
+      const dentroLimite = cupon?.limite_usos === null || cupon?.usos_actuales < cupon?.limite_usos;
+      if (cupon && vigente && dentroLimite) {
+        if (cupon.tipo === 'porcentaje') {
+          descuento = Math.round(subtotal * parseFloat(cupon.valor) / 100 * 100) / 100;
+        } else {
+          descuento = Math.min(parseFloat(cupon.valor), subtotal);
+        }
+        cuponAplicado = cupon;
+      }
+    }
+
     const pedido = await Pedido.create({
       numero: await generarNumero(),
       estado: 'Pendiente',
@@ -159,7 +179,9 @@ const crear = catchAsync(async (req, res) => {
       estado_pago: 'Pendiente',
       subtotal,
       costo_envio: costoEnvio,
-      total: subtotal + costoEnvio,
+      descuento,
+      codigo_cupon: cuponAplicado ? cuponAplicado.codigo : null,
+      total: subtotal + costoEnvio - descuento,
       direccion_entrega,
       notas,
       cliente_id: clienteReg.id,
@@ -177,6 +199,11 @@ const crear = catchAsync(async (req, res) => {
     }
 
     await t.commit();
+
+    // Incrementar usos del cupón (fuera de la transacción, fire-and-forget)
+    if (cuponAplicado) {
+      Cupon.increment('usos_actuales', { where: { id: cuponAplicado.id } }).catch(() => {});
+    }
 
     // Email de confirmación al cliente (fire-and-forget)
     const pedidoConDetalles = await Pedido.findOne({
