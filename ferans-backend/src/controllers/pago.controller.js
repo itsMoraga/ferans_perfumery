@@ -5,7 +5,9 @@ const logger = require('../config/logger');
 const Pedido = require('../models/pedido.model');
 const DetallePedido = require('../models/detalle-pedido.model');
 const Producto = require('../models/producto.model');
+const Cliente = require('../models/cliente.model');
 const paypalService = require('../services/paypal.service');
+const notificacion = require('../services/notificacion.service');
 
 /**
  * POST /v1/pagos/paypal/create-order/:numero
@@ -88,6 +90,13 @@ const captureOrder = catchAsync(async (req, res) => {
     if (pedido.estado === 'Pendiente') updates.estado = 'Confirmado';
     await pedido.update(updates);
     logger.info(`PayPal pago capturado OK: orden ${req.params.orderId} – pedido ${numeroPedido}`);
+
+    // Email de pago confirmado al cliente (fire-and-forget)
+    const pedidoConCliente = await Pedido.findOne({
+      where: { numero: numeroPedido },
+      include: [{ model: Cliente, as: 'cliente' }],
+    });
+    notificacion.pagoConfirmado(pedidoConCliente);
   } else {
     await pedido.update({ estado_pago: 'Pendiente' });
     logger.warn(`PayPal capture status inesperado: ${captureStatus} – pedido ${numeroPedido}`);
