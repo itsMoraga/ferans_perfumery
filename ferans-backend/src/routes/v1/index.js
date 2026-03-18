@@ -8,6 +8,7 @@ const categoriaRoute = require('./categoria.route');
 const varianteRoute = require('./variante.route');
 const inventarioRoute = require('./inventario.route');
 const pagoRoute = require('./pago.route');
+const analyticsRoute = require('./analytics.route');
 const config = require('../../config/config');
 
 const router = express.Router();
@@ -44,6 +45,10 @@ const defaultRoutes = [
   {
     path: '/pagos',
     route: pagoRoute,
+  },
+  {
+    path: '/analytics',
+    route: analyticsRoute,
   },
 ];
 
