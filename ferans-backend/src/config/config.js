@@ -28,6 +28,11 @@ const envVarsSchema = Joi.object()
     SMTP_USERNAME: Joi.string().allow('').description('username for email server'),
     SMTP_PASSWORD: Joi.string().allow('').description('password for email server'),
     EMAIL_FROM: Joi.string().description('the from field in the emails sent by the app'),
+    PAYPAL_CLIENT_ID: Joi.string().allow('').description('PayPal App Client ID'),
+    PAYPAL_CLIENT_SECRET: Joi.string().allow('').description('PayPal App Client Secret'),
+    PAYPAL_MODE: Joi.string().valid('sandbox', 'live').default('sandbox').description('PayPal mode: sandbox o live'),
+    APP_URL: Joi.string().default('http://localhost:4000').description('URL pública del backend'),
+    FRONTEND_URL: Joi.string().default('http://localhost:3000').description('URL pública del frontend'),
   })
   .unknown();
 
@@ -72,5 +77,15 @@ module.exports = {
       },
     },
     from: envVars.EMAIL_FROM,
+  },
+  paypal: {
+    clientId: envVars.PAYPAL_CLIENT_ID,
+    clientSecret: envVars.PAYPAL_CLIENT_SECRET,
+    mode: envVars.PAYPAL_MODE,
+    apiBase: envVars.PAYPAL_MODE === 'live'
+      ? 'https://api-m.paypal.com'
+      : 'https://api-m.sandbox.paypal.com',
+    appUrl: envVars.APP_URL,
+    frontendUrl: envVars.FRONTEND_URL,
   },
 };
