@@ -26,6 +26,20 @@ const uploadingProof = ref(false)
 const paymentProofError = ref('')
 const paymentProofUploaded = ref(false)
 
+// PayPal
+const paypalSuccess = ref(false)
+const paypalError = ref('')
+
+const onPaypalSuccess = (numeroPedido: string) => {
+  paypalSuccess.value = true
+  paypalError.value = ''
+}
+
+const onPaypalError = (message: string) => {
+  paypalError.value = message
+  paypalSuccess.value = false
+}
+
 const whatsappMessage = computed(() => {
   if (!cart.lines.length) {
     return ''
@@ -203,6 +217,23 @@ const subirComprobante = async () => {
           </button>
           <p v-if="paymentProofUploaded" class="mt-2 text-sm font-semibold text-emerald-700">Comprobante subido correctamente.</p>
           <p v-if="paymentProofError" class="mt-2 text-sm text-rose-700">{{ paymentProofError }}</p>
+        </div>
+
+        <!-- Botones PayPal -->
+        <div v-if="createdOrderNumber && metodoPago === 'PayPal' && !paypalSuccess" class="rounded-xl border border-stone-200 p-4">
+          <h3 class="text-sm font-bold text-stone-900 mb-1">Paga con PayPal</h3>
+          <p class="text-xs text-stone-500 mb-3">Puedes pagar con tarjeta de débito/crédito Visa, Mastercard o con tu cuenta PayPal. Sin necesidad de crear cuenta.</p>
+          <PaypalButtons
+            :numero-pedido="createdOrderNumber"
+            @success="onPaypalSuccess"
+            @error="onPaypalError"
+          />
+          <p v-if="paypalError" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{{ paypalError }}</p>
+        </div>
+
+        <div v-if="createdOrderNumber && metodoPago === 'PayPal' && paypalSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+          ✓ Pago procesado correctamente.
+          <NuxtLink :to="`/seguimiento?numero=${createdOrderNumber}`" class="ml-1 font-semibold underline">Ver seguimiento</NuxtLink>
         </div>
 
         <button type="button" class="button-soft mt-2 w-full" @click="cart.clearCart">

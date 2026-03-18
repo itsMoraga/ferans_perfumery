@@ -6,7 +6,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:4000/v1'
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:4000/v1',
+      paypalClientId: process.env.NUXT_PUBLIC_PAYPAL_CLIENT_ID || ''
     }
   }
 })
