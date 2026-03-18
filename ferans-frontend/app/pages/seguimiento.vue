@@ -86,6 +86,21 @@ const estadoClass = computed(() => {
           {{ pedido.estado }}
         </span>
       </div>
+
+      <!-- Sección de envío: visible solo cuando el pedido está en estado Enviado -->
+      <div v-if="pedido.estado === 'Enviado' && pedido.numero_guia" class="mt-5 rounded-xl border border-violet-200 bg-violet-50 p-4">
+        <p class="text-xs font-semibold uppercase tracking-wide text-violet-600">Tu pedido está en camino 🚚</p>
+        <div class="mt-2 space-y-1">
+          <p v-if="pedido.empresa_envio" class="text-sm text-stone-700">
+            <span class="font-semibold">Empresa:</span> {{ pedido.empresa_envio }}
+          </p>
+          <p class="text-sm text-stone-700">
+            <span class="font-semibold">Número de guía:</span>
+            <span class="ml-1 font-mono text-violet-800">{{ pedido.numero_guia }}</span>
+          </p>
+        </div>
+        <p class="mt-3 text-xs text-stone-500">Usa el número de guía para rastrear tu paquete directamente con la empresa de transporte.</p>
+      </div>
     </article>
   </section>
 </template>

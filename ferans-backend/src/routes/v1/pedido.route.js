@@ -41,5 +41,6 @@ router.get('/', auth('managePedidos'), pedidoController.listar);
 router.get('/:numero', auth('managePedidos'), pedidoController.obtener);
 router.patch('/:numero/estado', auth('managePedidos'), pedidoController.cambiarEstado);
 router.patch('/:numero/pago', auth('managePedidos'), pedidoController.verificarPago);
+router.patch('/:numero/despachar', auth('managePedidos'), pedidoController.despachar);
 
 module.exports = router;

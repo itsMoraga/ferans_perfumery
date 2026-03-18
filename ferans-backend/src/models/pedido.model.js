@@ -46,6 +46,14 @@ const Pedido = sequelize.define('Pedido', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  numero_guia: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  empresa_envio: {
+    type: DataTypes.STRING(80),
+    allowNull: true,
+  },
   cliente_id: {
     type: DataTypes.INTEGER.UNSIGNED,
     allowNull: false,
