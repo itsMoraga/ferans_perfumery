@@ -54,6 +54,14 @@ const Pedido = sequelize.define('Pedido', {
     type: DataTypes.STRING(80),
     allowNull: true,
   },
+  codigo_cupon: {
+    type: DataTypes.STRING(30),
+    allowNull: true,
+  },
+  descuento: {
+    type: DataTypes.DECIMAL(10, 2),
+    defaultValue: 0,
+  },
   cliente_id: {
     type: DataTypes.INTEGER.UNSIGNED,
     allowNull: false,
