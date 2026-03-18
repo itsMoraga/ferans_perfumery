@@ -59,6 +59,7 @@ const pendingOrders = computed(() => {
         <NuxtLink to="/admin/pedidos" class="button-brand">Gestionar pedidos</NuxtLink>
         <NuxtLink to="/admin/inventario" class="button-soft">Inventario</NuxtLink>
         <NuxtLink to="/admin/cupones" class="button-soft">Cupones</NuxtLink>
+        <NuxtLink to="/admin/resenas" class="button-soft">Reseñas</NuxtLink>
         <button type="button" class="button-soft" @click="refresh()">Recargar</button>
         <button type="button" class="button-soft" @click="logout">Cerrar sesion</button>
       </div>
