@@ -4,6 +4,14 @@ export interface ApiCategory {
   slug: string
 }
 
+export interface ApiResena {
+  id: number
+  autor: string
+  calificacion: number
+  comentario: string | null
+  createdAt: string
+}
+
 export interface ApiProduct {
   id: number
   nombre: string
@@ -88,6 +96,16 @@ export const useFeransApi = () => {
 
   const trackOrder = async (numero: string) => apiFetch<ApiOrderTracking>(`/pedidos/${numero}/seguimiento`)
 
+  const getResenas = async (producto_id: number) =>
+    apiFetch<ApiResena[]>(`/resenas?producto_id=${producto_id}`)
+
+  const crearResena = async (payload: {
+    producto_id: number
+    autor: string
+    calificacion: number
+    comentario?: string
+  }) => apiFetch<{ message: string; id: number }>('/resenas', { method: 'POST', body: payload })
+
   const despacharPedido = async (numero: string, payload: { numero_guia: string; empresa_envio?: string }) =>
     apiFetch<ApiOrderTracking>(`/pedidos/${numero}/despachar`, { method: 'PATCH', body: payload })
 
@@ -121,6 +139,8 @@ export const useFeransApi = () => {
     createOrder,
     validarCupon,
     trackOrder,
+    getResenas,
+    crearResena,
     despacharPedido,
     uploadPaymentProof,
     paypalCreateOrder,

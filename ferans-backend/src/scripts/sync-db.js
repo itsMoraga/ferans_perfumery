@@ -19,6 +19,7 @@ require('../models/pedido.model');
 require('../models/detalle-pedido.model');
 require('../models/movimiento-inventario.model');
 require('../models/cupon.model');
+require('../models/resena.model');
 
 const sync = async () => {
   try {
