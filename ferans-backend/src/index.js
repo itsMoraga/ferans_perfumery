@@ -3,6 +3,7 @@ const app = require('./app');
 const config = require('./config/config');
 const logger = require('./config/logger');
 const sequelize = require('./config/sequelize');
+const { iniciarJob: iniciarJobExpiracion } = require('./jobs/expiracion.job');
 
 // Importar modelos Sequelize para que Sequelize los registre antes de sync
 require('./models/categoria.model');
@@ -28,6 +29,9 @@ const startServer = async () => {
     server = app.listen(config.port, () => {
       logger.info(`Listening to port ${config.port}`);
     });
+
+    // Iniciar job de expiración de reservas PayPal
+    iniciarJobExpiracion();
   } catch (err) {
     logger.error(`Startup error: ${err.message}`);
     process.exit(1);
