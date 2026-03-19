@@ -1,12 +1,11 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'admin' })
+definePageMeta({ layout: 'admin', ssr: false })
 import { useAdminAuth } from '~/composables/useAdminAuth'
 
-const router = useRouter()
 const auth = useAdminAuth()
 
 if (!auth.isAuthenticated.value) {
-  await router.replace('/admin/login')
+  await navigateTo('/admin/login', { replace: true })
 }
 
 interface Analytics {
@@ -25,7 +24,9 @@ interface Analytics {
 }
 
 const { data, refresh } = await useAsyncData('admin-analytics', () =>
-  auth.authFetch<Analytics>('/analytics')
+  auth.isAuthenticated.value
+    ? auth.authFetch<Analytics>('/analytics')
+    : Promise.resolve(null)
 )
 
 const logout = async () => {

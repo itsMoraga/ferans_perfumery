@@ -1,12 +1,12 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'admin' })
+definePageMeta({ layout: 'admin', ssr: false })
 import { useAdminAuth } from '~/composables/useAdminAuth'
 
 const router = useRouter()
 const auth = useAdminAuth()
 
 if (!auth.isAuthenticated.value) {
-  await router.replace('/admin/login')
+  await navigateTo('/admin/login', { replace: true })
 }
 
 interface ResenaAdmin {

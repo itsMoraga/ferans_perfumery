@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'admin' })
+definePageMeta({ layout: 'admin', ssr: false })
 import { useAdminAuth } from '~/composables/useAdminAuth'
 import type { ProductoAdmin } from '~/composables/useAdminAuth'
 
@@ -8,7 +8,7 @@ const route = useRoute()
 const auth = useAdminAuth()
 
 if (!auth.isAuthenticated.value) {
-  await router.replace('/admin/login')
+  await navigateTo('/admin/login', { replace: true })
 }
 
 const getQueryValue = (key: string) => {
