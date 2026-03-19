@@ -7,16 +7,55 @@ definePageMeta({ middleware: [] })
 const cart = useCartStore()
 const api = useFeransApi()
 const router = useRouter()
+const config = useRuntimeConfig()
+const { cliente, isAuthenticated, inicializar, token } = useClienteAuth()
+
+// Direcciones guardadas (si está autenticado)
+const direccionesGuardadas = ref<any[]>([])
 
 // Recuperar cupón desde sessionStorage
 const cuponGuardado = ref<{ codigo: string; tipo: 'porcentaje' | 'monto_fijo'; valor: number } | null>(null)
-onMounted(() => {
+onMounted(async () => {
   const raw = sessionStorage.getItem('ferans_cupon')
   if (raw) {
     try { cuponGuardado.value = JSON.parse(raw) } catch {}
   }
   if (cart.items.length === 0) router.replace('/carrito')
+
+  // Autofill desde sesion de cliente
+  await inicializar()
+  if (isAuthenticated.value && cliente.value) {
+    customer.nombre = cliente.value.nombre || ''
+    customer.telefono = cliente.value.telefono || ''
+    customer.email = cliente.value.email || ''
+    customer.ciudad = (cliente.value as any).ciudad || ''
+    customer.direccion = (cliente.value as any).direccion || ''
+
+    // Cargar direcciones guardadas
+    try {
+      const dirs = await $fetch<any[]>(`${config.public.apiBase}/direcciones/me`, {
+        headers: { Authorization: `Bearer ${token.value}` },
+      })
+      direccionesGuardadas.value = dirs || []
+      // Pre-seleccionar predeterminada
+      const pred = dirs?.find(d => d.es_predeterminada)
+      if (pred) {
+        customer.direccion = pred.direccion
+        customer.ciudad = pred.ciudad || customer.ciudad
+      }
+    } catch { /* sin connexion — no bloquear */ }
+  }
 })
+
+const seleccionarDireccionGuardada = (e: Event) => {
+  const id = Number((e.target as HTMLSelectElement).value)
+  if (!id) return
+  const dir = direccionesGuardadas.value.find(d => d.id === id)
+  if (dir) {
+    customer.direccion = dir.direccion
+    customer.ciudad = dir.ciudad || customer.ciudad
+  }
+}
 
 const descuento = computed(() => {
   if (!cuponGuardado.value) return 0
@@ -29,7 +68,7 @@ const shipping = computed(() => (cart.subtotal >= 1500 ? 0 : 90))
 const total = computed(() => cart.subtotal + shipping.value - descuento.value)
 
 const customer = reactive({ nombre: '', telefono: '', email: '', direccion: '', ciudad: '' })
-const metodoPago = ref<'Transferencia' | 'Contra entrega' | 'WhatsApp' | 'PayPal'>('WhatsApp')
+const metodoPago = ref<'Transferencia' | 'WhatsApp' | 'PayPal'>('WhatsApp')
 const notas = ref('')
 const loadingOrder = ref(false)
 const orderError = ref('')
@@ -41,10 +80,11 @@ const paymentProofError = ref('')
 const paypalNumeroPedido = ref<string | null>(null)
 const creandoPedidoPaypal = ref(false)
 
-// Validación teléfono Honduras: +504 XXXX-XXXX, +50499999999, 9999-9999 o 99999999
+// Validación teléfono laxa: acepta 8+ dígitos hondureños con o sin prefijo +504
 const telefonoValido = computed(() => {
-  const tel = customer.telefono.trim().replace(/\s/g, '')
-  return /^(\+504)?[239]\d{3}-?\d{4}$/.test(tel)
+  const tel = customer.telefono.trim().replace(/[\s\-\(\)]/g, '')
+  const digits = tel.startsWith('+504') ? tel.slice(4) : tel.startsWith('504') ? tel.slice(3) : tel
+  return /^\d{8,}$/.test(digits)
 })
 
 const telefonoError = computed(() =>
@@ -197,6 +237,15 @@ const onPaypalApproved = (_orderId: string) => { /* stub */ }
               </div>
               <div class="form-control">
                 <label class="label"><span class="label-text font-medium">Dirección de entrega</span></label>
+                <!-- Selector de dirección guardada (solo si hay) -->
+                <select v-if="direccionesGuardadas.length"
+                  class="select select-bordered select-sm mb-2"
+                  @change="seleccionarDireccionGuardada($event)">
+                  <option value="">— Elegir dirección guardada —</option>
+                  <option v-for="d in direccionesGuardadas" :key="d.id" :value="d.id">
+                    {{ d.alias }}: {{ d.direccion }}{{ d.ciudad ? `, ${d.ciudad}` : '' }}
+                  </option>
+                </select>
                 <input v-model="customer.direccion" type="text" placeholder="Colonia, calle..."
                   class="input input-bordered" />
               </div>
@@ -214,7 +263,7 @@ const onPaypalApproved = (_orderId: string) => { /* stub */ }
           <div class="card-body p-6">
             <h2 class="font-black text-lg mb-4">Método de pago</h2>
             <div class="grid gap-3 sm:grid-cols-2">
-              <label v-for="m in ['WhatsApp', 'Transferencia', 'Contra entrega', 'PayPal']" :key="m"
+              <label v-for="m in ['WhatsApp', 'Transferencia', 'PayPal']" :key="m"
                 class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition"
                 :class="metodoPago === m ? 'border-primary bg-primary/5' : 'border-base-300 hover:border-primary/40'">
                 <input v-model="metodoPago" type="radio" :value="m" class="radio radio-primary radio-sm" />

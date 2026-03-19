@@ -19,7 +19,7 @@ const Pedido = sequelize.define('Pedido', {
     defaultValue: 'Pendiente',
   },
   metodo_pago: {
-    type: DataTypes.ENUM('Transferencia', 'Contra entrega', 'WhatsApp', 'PayPal'),
+    type: DataTypes.ENUM('Transferencia', 'WhatsApp', 'PayPal'),
     defaultValue: 'WhatsApp',
   },
   estado_pago: {

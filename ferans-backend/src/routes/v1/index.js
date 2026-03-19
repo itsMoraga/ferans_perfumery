@@ -13,6 +13,7 @@ const cuponRoute = require('./cupon.route');
 const resenaRoute = require('./resena.route');
 const clienteRoute = require('./cliente.route');
 const clienteAuthRoute = require('./cliente-auth.route');
+const direccionRoute = require('./direccion.route');
 const config = require('../../config/config');
 
 const router = express.Router();
@@ -69,6 +70,10 @@ const defaultRoutes = [
   {
     path: '/cliente-auth',
     route: clienteAuthRoute,
+  },
+  {
+    path: '/direcciones',
+    route: direccionRoute,
   },
 ];
 

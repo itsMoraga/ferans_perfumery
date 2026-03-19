@@ -40,8 +40,7 @@ const doSearch = () => {
         <!-- Nav center + buscador desktop -->
         <div class="navbar-center hidden md:flex gap-1 items-center">
           <NuxtLink to="/catalogo" class="btn btn-ghost btn-sm font-medium">Catálogo</NuxtLink>
-          <NuxtLink to="/seguimiento" class="btn btn-ghost btn-sm font-medium">Rastrear pedido</NuxtLink>
-          <NuxtLink to="/mis-pedidos" class="btn btn-ghost btn-sm font-medium">Mis pedidos</NuxtLink>
+          <NuxtLink to="/cuenta?tab=pedidos" class="btn btn-ghost btn-sm font-medium">Mis pedidos</NuxtLink>
         </div>
 
         <!-- Actions desktop -->
@@ -141,7 +140,7 @@ const doSearch = () => {
     <div v-if="mobileMenuOpen" class="md:hidden bg-base-100 border-b border-base-300 shadow-sm">
       <div class="flex flex-col px-4 py-3 gap-1">
         <NuxtLink to="/catalogo" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">🛍️ Catálogo</NuxtLink>
-        <NuxtLink to="/seguimiento" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">📦 Rastrear pedido</NuxtLink>
+        <NuxtLink to="/cuenta?tab=pedidos" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">📦 Mis pedidos</NuxtLink>
         <NuxtLink to="/cuenta" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">
           {{ isAuthenticated ? `👤 Mi cuenta (${cliente?.nombre?.split(' ')[0]})` : '👤 Ingresar / Registro' }}
         </NuxtLink>
@@ -194,7 +193,7 @@ const doSearch = () => {
           <div>
             <p class="font-bold text-sm uppercase tracking-wider mb-4 text-base-content/70">Ayuda</p>
             <ul class="space-y-2 text-sm">
-              <li><NuxtLink to="/seguimiento" class="text-base-content/70 hover:text-base-content transition-colors">Rastrear pedido</NuxtLink></li>
+              <li><NuxtLink to="/cuenta?tab=pedidos" class="text-base-content/70 hover:text-base-content transition-colors">Mis pedidos</NuxtLink></li>
               <li><NuxtLink to="/mis-pedidos" class="text-base-content/70 hover:text-base-content transition-colors">Mis pedidos</NuxtLink></li>
               <li><a href="https://wa.me/50499661903" target="_blank" rel="noopener noreferrer" class="text-base-content/70 hover:text-base-content transition-colors">Contacto</a></li>
             </ul>

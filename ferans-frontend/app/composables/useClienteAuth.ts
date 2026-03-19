@@ -6,7 +6,7 @@ export interface ClienteUser {
   id: number
   nombre: string
   email: string | null
-  telefono: string
+  telefono: string | null
   foto_perfil: string | null
   email_verificado: boolean
   ciudad?: string | null
@@ -140,6 +140,17 @@ export const useClienteAuth = () => {
     })
   }
 
+  // ── Actualizar perfil ──────────────────────────────────────────────────────
+  const actualizarPerfil = async (body: Partial<ClienteUser & { password_actual?: string; password_nueva?: string }>) => {
+    const data = await $fetch<ClienteUser>(`${API()}/clientes/me`, {
+      method: 'PATCH',
+      headers: token.value ? { Authorization: `Bearer ${token.value}` } : {},
+      body,
+    })
+    cliente.value = data
+    return data
+  }
+
   return {
     token,
     cliente,
@@ -156,5 +167,6 @@ export const useClienteAuth = () => {
     verificarEmail,
     reenviarVerificacion,
     authFetch,
+    actualizarPerfil,
   }
 }
