@@ -2,30 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --brand-ink: #1f1d1b;
-  --brand-sand: #f3ece2;
-  --brand-gold: #d1a054;
-  --brand-wine: #6a3c47;
-  --brand-olive: #4f5b3c;
+/* Smooth scrolling + base font */
+html {
+  scroll-behavior: smooth;
 }
 
-body {
-  @apply bg-stone-50 text-stone-900;
-  background-image:
-    radial-gradient(circle at 0% 0%, rgba(209, 160, 84, 0.16), transparent 35%),
-    radial-gradient(circle at 100% 10%, rgba(106, 60, 71, 0.14), transparent 40%),
-    radial-gradient(circle at 50% 100%, rgba(79, 91, 60, 0.12), transparent 35%);
-}
-
-.card-surface {
-  @apply rounded-2xl border border-stone-200 bg-white/85 backdrop-blur;
-}
-
-.button-brand {
-  @apply inline-flex items-center justify-center rounded-xl bg-stone-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-700;
-}
-
-.button-soft {
-  @apply inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-100;
+/* Transiciones suaves globales en links */
+a, button {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }

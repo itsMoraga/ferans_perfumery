@@ -1,4 +1,5 @@
 <script setup lang="ts">
+definePageMeta({ layout: 'admin' })
 import { useAdminAuth } from '~/composables/useAdminAuth'
 import type { ProductoAdmin } from '~/composables/useAdminAuth'
 

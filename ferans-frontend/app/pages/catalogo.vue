@@ -5,31 +5,27 @@ import { useCartStore } from '~/stores/cart'
 const api = useFeransApi()
 const cart = useCartStore()
 
-// --- Filtros ---
 const search = ref('')
-const selectedCategory = ref('')   // slug de categoría, '' = todas
-const selectedGenero = ref('')     // 'Hombre' | 'Mujer' | 'Unisex' | ''
+const selectedCategory = ref('')
+const selectedGenero = ref('')
 const minPrecio = ref('')
 const maxPrecio = ref('')
 const page = ref(1)
 const limit = 12
+const filtersOpen = ref(false)
 
-// Carga categorías desde la API
 const { data: catData } = await useAsyncData('catalog-categories', () => api.getCategories())
 const categories = computed(() => catData.value ?? [])
 
-// Reinicia paginación al cambiar filtros
-watch([search, selectedCategory, selectedGenero, minPrecio, maxPrecio], () => {
-  page.value = 1
-})
+watch([search, selectedCategory, selectedGenero, minPrecio, maxPrecio], () => { page.value = 1 })
 
 const queryParams = computed(() => {
   const p: Record<string, string | number> = { page: page.value, limit }
-  if (search.value.trim())       p.buscar    = search.value.trim()
-  if (selectedCategory.value)    p.categoria = selectedCategory.value
-  if (selectedGenero.value)      p.genero    = selectedGenero.value
-  if (minPrecio.value)           p.minPrecio = minPrecio.value
-  if (maxPrecio.value)           p.maxPrecio = maxPrecio.value
+  if (search.value.trim())    p.buscar    = search.value.trim()
+  if (selectedCategory.value) p.categoria = selectedCategory.value
+  if (selectedGenero.value)   p.genero    = selectedGenero.value
+  if (minPrecio.value)        p.minPrecio = minPrecio.value
+  if (maxPrecio.value)        p.maxPrecio = maxPrecio.value
   return p
 })
 
@@ -39,9 +35,12 @@ const { data, pending, error } = await useAsyncData(
   { watch: [queryParams] }
 )
 
-const products    = computed(() => data.value?.results ?? [])
-const totalPages  = computed(() => data.value?.totalPages ?? 1)
+const products     = computed(() => data.value?.results ?? [])
+const totalPages   = computed(() => data.value?.totalPages ?? 1)
 const totalResults = computed(() => data.value?.totalResults ?? 0)
+const hasFilters   = computed(() =>
+  !!(search.value || selectedCategory.value || selectedGenero.value || minPrecio.value || maxPrecio.value)
+)
 
 const limpiarFiltros = () => {
   search.value = ''
@@ -53,8 +52,9 @@ const limpiarFiltros = () => {
 }
 
 const mapImage = (image: string | null) =>
-  image || 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1200&q=80'
+  image || 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=80'
 
+const addedId = ref<number | null>(null)
 const addToCart = (id: number) => {
   const item = products.value.find((p) => p.id === id)
   if (!item) return
@@ -65,164 +65,173 @@ const addToCart = (id: number) => {
     price: Number(item.precio),
     image: mapImage(item.imagen_principal),
   })
+  addedId.value = id
+  setTimeout(() => { addedId.value = null }, 1500)
 }
 </script>
 
 <template>
-  <section class="space-y-6">
-    <!-- Encabezado + filtros -->
-    <div class="card-surface p-5">
-      <h1 class="text-2xl font-black text-stone-900">Catálogo de productos</h1>
-      <p class="mt-1 text-sm text-stone-600">Explora perfumes, carteras, camisas, calzado y accesorios.</p>
-
-      <!-- Búsqueda -->
-      <div class="mt-4">
-        <input
-          v-model="search"
-          type="text"
-          placeholder="Buscar por nombre..."
-          class="w-full rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm outline-none ring-stone-300 focus:ring"
-        />
+  <div>
+    <!-- Header -->
+    <div class="mb-6 flex items-end justify-between">
+      <div>
+        <h1 class="text-3xl font-black text-base-content">Catálogo</h1>
+        <p class="text-base-content/60 mt-1">Perfumes, moda y accesorios.</p>
       </div>
+      <!-- Filtros mobile toggle -->
+      <button class="btn btn-outline btn-sm lg:hidden gap-2" @click="filtersOpen = !filtersOpen">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+        </svg>
+        Filtros
+        <span v-if="hasFilters" class="badge badge-primary badge-xs"></span>
+      </button>
+    </div>
 
-      <!-- Categorías -->
-      <div class="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          class="rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
-          :class="!selectedCategory ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'"
-          @click="selectedCategory = ''"
-        >
-          Todas
-        </button>
-        <button
-          v-for="cat in categories"
-          :key="cat.id"
-          type="button"
-          class="rounded-xl border px-3 py-1.5 text-sm font-semibold transition"
-          :class="selectedCategory === cat.slug ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'"
-          @click="selectedCategory = cat.slug"
-        >
-          {{ cat.nombre }}
-        </button>
-      </div>
+    <div class="flex gap-8">
+      <!-- ── Sidebar filtros ── -->
+      <aside
+        class="shrink-0 space-y-5"
+        :class="filtersOpen ? 'block w-full mb-6 lg:mb-0' : 'hidden lg:block lg:w-52'"
+      >
+        <!-- Búsqueda -->
+        <div class="form-control">
+          <label class="label pb-1"><span class="label-text text-xs font-bold uppercase tracking-widest text-base-content/50">Buscar</span></label>
+          <input v-model="search" type="text" placeholder="Nombre..." class="input input-bordered input-sm w-full" />
+        </div>
 
-      <!-- Género + precio -->
-      <div class="mt-3 flex flex-wrap items-end gap-3">
+        <!-- Categorías -->
+        <div>
+          <label class="label pb-1"><span class="label-text text-xs font-bold uppercase tracking-widest text-base-content/50">Categoría</span></label>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              class="btn btn-xs"
+              :class="!selectedCategory ? 'btn-primary' : 'btn-ghost border border-base-300'"
+              @click="selectedCategory = ''"
+            >Todas</button>
+            <button
+              v-for="cat in categories" :key="cat.id"
+              type="button"
+              class="btn btn-xs"
+              :class="selectedCategory === cat.slug ? 'btn-primary' : 'btn-ghost border border-base-300'"
+              @click="selectedCategory = cat.slug"
+            >{{ cat.nombre }}</button>
+          </div>
+        </div>
+
         <!-- Género -->
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Género</label>
-          <div class="mt-1 flex gap-1">
+          <label class="label pb-1"><span class="label-text text-xs font-bold uppercase tracking-widest text-base-content/50">Género</span></label>
+          <div class="flex flex-wrap gap-1.5">
             <button
-              v-for="g in ['Todos', 'Hombre', 'Mujer', 'Unisex']"
-              :key="g"
+              v-for="g in ['Todos', 'Hombre', 'Mujer', 'Unisex']" :key="g"
               type="button"
-              class="rounded-lg border px-3 py-1 text-sm font-medium transition"
-              :class="(g === 'Todos' ? !selectedGenero : selectedGenero === g) ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'"
+              class="btn btn-xs"
+              :class="(g === 'Todos' ? !selectedGenero : selectedGenero === g) ? 'btn-primary' : 'btn-ghost border border-base-300'"
               @click="selectedGenero = g === 'Todos' ? '' : g"
-            >
-              {{ g }}
-            </button>
+            >{{ g }}</button>
           </div>
         </div>
 
         <!-- Rango de precio -->
-        <div class="flex items-end gap-2">
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Precio mín. (L)</label>
-            <input
-              v-model="minPrecio"
-              type="number"
-              min="0"
-              placeholder="0"
-              class="mt-1 w-24 rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wide text-stone-500">Precio máx. (L)</label>
-            <input
-              v-model="maxPrecio"
-              type="number"
-              min="0"
-              placeholder="∞"
-              class="mt-1 w-24 rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
-            />
+        <div>
+          <label class="label pb-1"><span class="label-text text-xs font-bold uppercase tracking-widest text-base-content/50">Precio (L)</span></label>
+          <div class="flex gap-2">
+            <input v-model="minPrecio" type="number" min="0" placeholder="Mín" class="input input-bordered input-sm w-full" />
+            <input v-model="maxPrecio" type="number" min="0" placeholder="Máx" class="input input-bordered input-sm w-full" />
           </div>
         </div>
 
-        <!-- Limpiar -->
-        <button type="button" class="button-soft" @click="limpiarFiltros">Limpiar filtros</button>
+        <button v-if="hasFilters" type="button" class="btn btn-ghost btn-sm text-error w-full" @click="limpiarFiltros">
+          Limpiar filtros
+        </button>
+      </aside>
+
+      <!-- ── Grid de productos ── -->
+      <div class="flex-1 min-w-0">
+        <!-- Barra de resultados -->
+        <div class="flex items-center justify-between mb-4 text-sm">
+          <p class="text-base-content/60">
+            <span v-if="pending">Cargando...</span>
+            <span v-else>
+              <strong class="text-base-content">{{ totalResults }}</strong>
+              producto{{ totalResults !== 1 ? 's' : '' }}
+            </span>
+          </p>
+          <p v-if="totalPages > 1" class="text-base-content/50">Página {{ page }} / {{ totalPages }}</p>
+        </div>
+
+        <div v-if="error" class="alert alert-error mb-4 text-sm">
+          No se pudo cargar el catálogo. Verifica que el backend esté activo.
+        </div>
+
+        <!-- Grid -->
+        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <article
+            v-for="item in products" :key="item.id"
+            class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md transition-shadow overflow-hidden group"
+          >
+            <figure class="overflow-hidden h-52">
+              <img
+                :src="mapImage(item.imagen_principal)"
+                :alt="item.nombre"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+            </figure>
+            <div class="card-body p-4">
+              <div class="flex gap-1.5 flex-wrap mb-1">
+                <span class="badge badge-ghost badge-sm">{{ item.categoria?.nombre || 'Sin categoría' }}</span>
+                <span class="badge badge-ghost badge-sm">{{ item.genero }}</span>
+                <span
+                  v-if="(item.variantes?.[0]?.stock ?? 0) <= 5"
+                  class="badge badge-warning badge-sm"
+                >Últimas unidades</span>
+              </div>
+              <h2 class="card-title text-sm font-bold leading-snug line-clamp-2">{{ item.nombre }}</h2>
+              <p v-if="item.descripcion_corta" class="text-xs text-base-content/60 line-clamp-2 mt-0.5">
+                {{ item.descripcion_corta }}
+              </p>
+              <div class="card-actions justify-between items-center mt-3">
+                <span class="text-lg font-black text-base-content">
+                  L {{ Number(item.precio).toLocaleString('es-HN') }}
+                </span>
+                <div class="flex gap-2">
+                  <NuxtLink :to="`/producto/${item.slug}`" class="btn btn-ghost btn-sm">Ver</NuxtLink>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    :class="{ 'btn-success': addedId === item.id }"
+                    @click="addToCart(item.id)"
+                  >
+                    {{ addedId === item.id ? '✓ Agregado' : 'Agregar' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Vacío -->
+        <div v-if="!pending && products.length === 0" class="text-center py-20">
+          <p class="text-4xl mb-4">🔍</p>
+          <p class="font-semibold text-base-content">No se encontraron productos</p>
+          <p class="text-sm text-base-content/50 mt-1">Prueba con otros filtros</p>
+          <button class="btn btn-ghost btn-sm mt-4" @click="limpiarFiltros">Limpiar filtros</button>
+        </div>
+
+        <!-- Paginación -->
+        <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 mt-8">
+          <button class="btn btn-sm btn-ghost" :disabled="page <= 1" @click="page--">← Anterior</button>
+          <button
+            v-for="p in totalPages" :key="p"
+            class="btn btn-sm"
+            :class="p === page ? 'btn-primary' : 'btn-ghost'"
+            @click="page = p"
+          >{{ p }}</button>
+          <button class="btn btn-sm btn-ghost" :disabled="page >= totalPages" @click="page++">Siguiente →</button>
+        </div>
       </div>
     </div>
-
-    <!-- Resultados y estado -->
-    <div class="flex items-center justify-between text-sm">
-      <p v-if="pending" class="text-stone-500">Cargando...</p>
-      <p v-else class="text-stone-600">
-        <span class="font-semibold text-stone-900">{{ totalResults }}</span> producto{{ totalResults !== 1 ? 's' : '' }} encontrado{{ totalResults !== 1 ? 's' : '' }}
-      </p>
-      <p v-if="totalPages > 1" class="text-stone-500">Página {{ page }} de {{ totalPages }}</p>
-    </div>
-
-    <p v-if="error" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-      No se pudo cargar el catálogo. Confirma que el backend esté activo en localhost:4000.
-    </p>
-
-    <!-- Grilla de productos -->
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <article v-for="item in products" :key="item.id" class="card-surface overflow-hidden">
-        <img :src="mapImage(item.imagen_principal)" :alt="item.nombre" class="h-56 w-full object-cover" />
-        <div class="p-5">
-          <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">
-            {{ item.categoria?.nombre || 'Sin categoría' }} · {{ item.genero }}
-          </p>
-          <h2 class="mt-1 text-lg font-bold text-stone-900">{{ item.nombre }}</h2>
-          <p class="mt-2 text-sm text-stone-600">{{ item.descripcion_corta || '' }}</p>
-          <p class="mt-3 text-sm font-medium" :class="(item.variantes?.[0]?.stock ?? 0) <= 5 ? 'text-amber-700' : 'text-emerald-700'">
-            Stock: {{ item.variantes?.[0]?.stock ?? 0 }}
-          </p>
-          <div class="mt-4 flex items-center justify-between gap-3">
-            <span class="text-lg font-black text-stone-900">L {{ Number(item.precio).toLocaleString('es-HN') }}</span>
-            <div class="flex items-center gap-2">
-              <NuxtLink :to="`/producto/${item.slug}`" class="button-soft">Detalle</NuxtLink>
-              <button type="button" class="button-brand" @click="addToCart(item.id)">Agregar</button>
-            </div>
-          </div>
-        </div>
-      </article>
-    </div>
-
-    <!-- Paginación -->
-    <div v-if="totalPages > 1" class="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        class="button-soft"
-        :disabled="page <= 1"
-        @click="page--"
-      >
-        ← Anterior
-      </button>
-
-      <button
-        v-for="p in totalPages"
-        :key="p"
-        type="button"
-        class="h-9 w-9 rounded-lg border text-sm font-semibold transition"
-        :class="p === page ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'"
-        @click="page = p"
-      >
-        {{ p }}
-      </button>
-
-      <button
-        type="button"
-        class="button-soft"
-        :disabled="page >= totalPages"
-        @click="page++"
-      >
-        Siguiente →
-      </button>
-    </div>
-  </section>
+  </div>
 </template>
-
