@@ -13,7 +13,7 @@ const Cliente = sequelize.define('Cliente', {
   },
   telefono: {
     type: DataTypes.STRING(20),
-    allowNull: false,
+    allowNull: true,
     unique: true,
   },
   email: {

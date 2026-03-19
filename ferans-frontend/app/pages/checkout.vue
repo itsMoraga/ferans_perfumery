@@ -37,31 +37,54 @@ const paymentProofFile = ref<File | null>(null)
 const uploadingProof = ref(false)
 const paymentProofError = ref('')
 
+// PayPal: se crea el pedido primero, luego se muestran los botones
+const paypalNumeroPedido = ref<string | null>(null)
+const creandoPedidoPaypal = ref(false)
+
+// Validación teléfono Honduras: +504 XXXX-XXXX, +50499999999, 9999-9999 o 99999999
+const telefonoValido = computed(() => {
+  const tel = customer.telefono.trim().replace(/\s/g, '')
+  return /^(\+504)?[239]\d{3}-?\d{4}$/.test(tel)
+})
+
+const telefonoError = computed(() =>
+  customer.telefono.length > 0 && !telefonoValido.value
+    ? 'Ingresa un número hondureño válido, ej: +504 9999-9999'
+    : ''
+)
+
+const formValido = computed(() =>
+  customer.nombre.trim().length >= 2 && telefonoValido.value
+)
+
 const onProofChange = (e: Event) => {
   const f = (e.target as HTMLInputElement).files?.[0]
   paymentProofFile.value = f ?? null
 }
 
+// Construir el payload en la estructura que espera el controller
+const buildOrderPayload = (metodo?: string) => ({
+  cliente: {
+    nombre: customer.nombre.trim(),
+    telefono: customer.telefono.trim(),
+    email: customer.email.trim() || undefined,
+    ciudad: customer.ciudad.trim() || undefined,
+  },
+  items: cart.items.map(i => ({ producto_id: Number(i.productId), cantidad: i.quantity })),
+  metodo_pago: metodo || metodoPago.value,
+  direccion_entrega: customer.direccion.trim() || undefined,
+  notas: notas.value.trim() || undefined,
+  codigo_cupon: cuponGuardado.value?.codigo || undefined,
+})
+
 const crearPedido = async () => {
+  if (!formValido.value) {
+    orderError.value = 'Completa los datos requeridos correctamente.'
+    return
+  }
   loadingOrder.value = true
   orderError.value = ''
   try {
-    const orderData = {
-      items: cart.items.map(i => ({ producto_id: i.productId, cantidad: i.quantity, precio_unitario: i.price })),
-      subtotal: cart.subtotal,
-      descuento: descuento.value,
-      envio: shipping.value,
-      total: total.value,
-      metodo_pago: metodoPago.value,
-      notas: notas.value.trim() || undefined,
-      cupon_codigo: cuponGuardado.value?.codigo,
-      cliente_nombre: customer.nombre.trim(),
-      cliente_telefono: customer.telefono.trim(),
-      cliente_email: customer.email.trim() || undefined,
-      cliente_direccion: customer.direccion.trim() || undefined,
-      cliente_ciudad: customer.ciudad.trim() || undefined,
-    }
-
     if (metodoPago.value === 'WhatsApp') {
       const resumen = cart.items.map(i => i.quantity + 'x ' + i.name + ' (L ' + i.price + ')').join('%0A')
       const msg = '🛒 *Pedido Ferans Perfumery*%0A%0A' + resumen +
@@ -70,19 +93,14 @@ const crearPedido = async () => {
         '%0A*Teléfono:* ' + customer.telefono +
         (customer.ciudad ? '%0A*Ciudad:* ' + customer.ciudad : '')
       window.open('https://wa.me/50499661903?text=' + msg, '_blank')
-      const order = await api.createOrder(orderData)
-      cart.clearCart()
-      sessionStorage.removeItem('ferans_cupon')
-      router.push('/gracias?pedido=' + order.numero_pedido)
-      return
     }
 
-    const order = await api.createOrder(orderData)
+    const order = await api.createOrder(buildOrderPayload() as any)
 
     if (metodoPago.value === 'Transferencia' && paymentProofFile.value) {
       uploadingProof.value = true
       try {
-        await api.uploadPaymentProof(order.id, paymentProofFile.value)
+        await api.uploadPaymentProof(order.numero, paymentProofFile.value)
       } catch {
         paymentProofError.value = 'Pedido creado, pero no se pudo subir el comprobante. Envíalo por WhatsApp.'
       } finally {
@@ -92,44 +110,47 @@ const crearPedido = async () => {
 
     cart.clearCart()
     sessionStorage.removeItem('ferans_cupon')
-    router.push('/gracias?pedido=' + order.numero_pedido)
+    router.push('/gracias?pedido=' + order.numero)
   } catch (e: unknown) {
-    orderError.value = e instanceof Error ? e.message : 'Error al crear el pedido. Intenta de nuevo.'
+    const err = e as any
+    orderError.value = err?.data?.message || err?.message || 'Error al crear el pedido. Intenta de nuevo.'
   } finally {
     loadingOrder.value = false
   }
 }
 
-// PayPal
-const onPaypalApproved = async (orderId: string) => {
-  loadingOrder.value = true
+// PayPal: paso 1 — crear pedido Ferans, luego mostrar botones PayPal
+const iniciarPagoPaypal = async () => {
+  if (!formValido.value) {
+    orderError.value = 'Completa los datos requeridos correctamente.'
+    return
+  }
+  creandoPedidoPaypal.value = true
   orderError.value = ''
   try {
-    const order = await api.createOrder({
-      items: cart.items.map(i => ({ producto_id: i.productId, cantidad: i.quantity, precio_unitario: i.price })),
-      subtotal: cart.subtotal,
-      descuento: descuento.value,
-      envio: shipping.value,
-      total: total.value,
-      metodo_pago: 'PayPal',
-      paypal_order_id: orderId,
-      notas: notas.value.trim() || undefined,
-      cupon_codigo: cuponGuardado.value?.codigo,
-      cliente_nombre: customer.nombre.trim(),
-      cliente_telefono: customer.telefono.trim(),
-      cliente_email: customer.email.trim() || undefined,
-      cliente_direccion: customer.direccion.trim() || undefined,
-      cliente_ciudad: customer.ciudad.trim() || undefined,
-    })
-    cart.clearCart()
-    sessionStorage.removeItem('ferans_cupon')
-    router.push('/gracias?pedido=' + order.numero_pedido)
+    const order = await api.createOrder(buildOrderPayload('PayPal') as any)
+    paypalNumeroPedido.value = order.numero
   } catch (e: unknown) {
-    orderError.value = e instanceof Error ? e.message : 'Error al confirmar el pago. Contáctanos.'
+    const err = e as any
+    orderError.value = err?.data?.message || err?.message || 'Error al preparar el pedido.'
   } finally {
-    loadingOrder.value = false
+    creandoPedidoPaypal.value = false
   }
 }
+
+// PayPal: paso 2 — pago completado por el SDK de PayPal
+const onPaypalSuccess = (numeroPedido: string) => {
+  cart.clearCart()
+  sessionStorage.removeItem('ferans_cupon')
+  router.push('/gracias?pedido=' + numeroPedido)
+}
+
+const onPaypalError = (message: string) => {
+  orderError.value = message
+}
+
+// (ya no se usa - flujo migrado a iniciarPagoPaypal + PaypalButtons)
+const onPaypalApproved = (_orderId: string) => { /* stub */ }
 </script>
 
 <template>
@@ -161,7 +182,8 @@ const onPaypalApproved = async (orderId: string) => {
               <div class="form-control">
                 <label class="label"><span class="label-text font-medium">Teléfono / WhatsApp *</span></label>
                 <input v-model="customer.telefono" type="tel" placeholder="+504 9999-9999"
-                  class="input input-bordered" required />
+                  :class="['input input-bordered', telefonoError ? 'input-error' : '']" />
+                <p v-if="telefonoError" class="text-xs text-error mt-1 ml-1">{{ telefonoError }}</p>
               </div>
               <div class="form-control">
                 <label class="label"><span class="label-text font-medium">Email <span class="text-base-content/40">(opcional)</span></span></label>
@@ -225,8 +247,25 @@ const onPaypalApproved = async (orderId: string) => {
         <div v-if="metodoPago === 'PayPal'" class="card bg-base-100 border border-base-300 shadow-sm">
           <div class="card-body p-6">
             <h2 class="font-black text-lg mb-4">Pagar con PayPal</h2>
-            <PaypalButton :amount="total" :disabled="!customer.nombre || !customer.telefono"
-              @approved="onPaypalApproved" />
+
+            <!-- Paso 1: aún no se ha creado el pedido -->
+            <div v-if="!paypalNumeroPedido">
+              <p class="text-sm text-base-content/60 mb-3">
+                Completa tus datos arriba y presiona el botón para preparar el pedido y pagar en PayPal.
+              </p>
+              <button type="button" class="btn btn-primary w-full"
+                :disabled="creandoPedidoPaypal || !formValido"
+                @click="iniciarPagoPaypal">
+                <span v-if="creandoPedidoPaypal" class="loading loading-spinner loading-sm"></span>
+                <span v-else>Continuar a PayPal →</span>
+              </button>
+            </div>
+
+            <!-- Paso 2: pedido creado, mostrar botones PayPal -->
+            <div v-else>
+              <p class="text-xs text-base-content/50 mb-2">Pedido {{ paypalNumeroPedido }} listo. Completa el pago:</p>
+              <PaypalButtons :numeroPedido="paypalNumeroPedido" @success="onPaypalSuccess" @error="onPaypalError" />
+            </div>
           </div>
         </div>
 
@@ -234,7 +273,7 @@ const onPaypalApproved = async (orderId: string) => {
 
         <button v-if="metodoPago !== 'PayPal'"
           class="btn btn-primary btn-lg w-full"
-          :disabled="loadingOrder || !customer.nombre || !customer.telefono"
+          :disabled="loadingOrder || !formValido"
           @click="crearPedido">
           <span v-if="loadingOrder" class="loading loading-spinner loading-sm"></span>
           <span v-else>Confirmar pedido →</span>

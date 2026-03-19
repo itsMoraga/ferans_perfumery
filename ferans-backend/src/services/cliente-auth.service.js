@@ -85,12 +85,11 @@ const loginConGoogle = async ({ google_id, nombre, email, foto_perfil }) => {
   }
 
   if (!cliente) {
-    // Crear cliente nuevo
-    const telefonoTemp = `google_${google_id.slice(0, 14)}`;
+    // Crear cliente nuevo (sin teléfono, solo Google)
     cliente = await Cliente.create({
       nombre,
       email: email || null,
-      telefono: telefonoTemp,
+      telefono: null,
       google_id,
       foto_perfil: foto_perfil || null,
       email_verificado: !!email,

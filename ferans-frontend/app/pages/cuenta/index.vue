@@ -50,10 +50,10 @@ const badgeEstado = (estado: string) => {
 }
 
 const formatPrecio = (v: number | string) =>
-  'Bs. ' + Number(v).toLocaleString('es-VE', { minimumFractionDigits: 2 })
+  'L ' + Number(v).toLocaleString('es-HN', { minimumFractionDigits: 2 })
 
 const formatFecha = (d: string) =>
-  new Date(d).toLocaleDateString('es-VE', { day: 'numeric', month: 'long', year: 'numeric' })
+  new Date(d).toLocaleDateString('es-HN', { day: 'numeric', month: 'long', year: 'numeric' })
 </script>
 
 <template>
