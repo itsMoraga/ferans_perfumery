@@ -84,7 +84,7 @@ const whatsappMessage = computed(() => {
     .map((line, index) => `${index + 1}. ${line.name} x${line.quantity} - L ${line.price * line.quantity}`)
     .join('%0A')
 
-  return `https://wa.me/50400000000?text=*Nuevo Pedido Ferans*%0A%0A${lines}%0A%0A*Total:* L ${total.value}`
+  return `https://wa.me/50499661903?text=*Nuevo Pedido Ferans*%0A%0A${lines}%0A%0A*Total:* L ${total.value}`
 })
 
 const crearPedido = async () => {
