@@ -26,7 +26,9 @@ const consultar = async () => {
   }
 }
 
-if (numero.value) consultar()
+onMounted(() => {
+  if (numero.value) consultar()
+})
 
 type EstadoPedido = 'Pendiente' | 'Confirmado' | 'Preparando' | 'Enviado' | 'Entregado' | 'Cancelado'
 

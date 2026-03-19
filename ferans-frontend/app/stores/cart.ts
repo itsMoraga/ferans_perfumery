@@ -14,6 +14,7 @@ export const useCartStore = defineStore('cart', {
     lines: [] as CartLine[]
   }),
   getters: {
+    items: (state) => state.lines,
     itemCount: (state) => state.lines.reduce((sum, line) => sum + line.quantity, 0),
     subtotal: (state) => state.lines.reduce((sum, line) => sum + (line.price * line.quantity), 0)
   },
