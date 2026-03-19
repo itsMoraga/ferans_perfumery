@@ -95,22 +95,16 @@ const payingOrder = ref('')
 const filtroFecha = ref<'' | 'hoy' | 'semana' | 'mes'>('')
 
 // Expandir detalles de pedido
-const expandedOrders = ref(new Set<string>())
+const expandedOrders = ref<Record<string, boolean>>({})
 const orderDetails = ref<Record<string, any>>({})
 
 const toggleExpand = async (numero: string) => {
-  if (expandedOrders.value.has(numero)) {
-    expandedOrders.value.delete(numero)
-    // Forzar reactividad
-    expandedOrders.value = new Set(expandedOrders.value)
-  } else {
-    expandedOrders.value = new Set([...expandedOrders.value, numero])
-    if (!orderDetails.value[numero]) {
-      try {
-        orderDetails.value[numero] = await auth.authFetch<any>(`/pedidos/${numero}`)
-      } catch {
-        orderDetails.value[numero] = { error: true }
-      }
+  expandedOrders.value[numero] = !expandedOrders.value[numero]
+  if (expandedOrders.value[numero] && !orderDetails.value[numero]) {
+    try {
+      orderDetails.value[numero] = await auth.authFetch<any>(`/pedidos/${numero}`)
+    } catch {
+      orderDetails.value[numero] = { error: true }
     }
   }
 }
@@ -390,12 +384,12 @@ const statusClass: Record<string, string> = {
             class="button-soft ml-auto"
             @click="toggleExpand(order.numero)"
           >
-            {{ expandedOrders.has(order.numero) ? '\u25b2 Ocultar detalles' : '\u25bc Ver detalles' }}
+            {{ expandedOrders[order.numero] ? '\u25b2 Ocultar detalles' : '\u25bc Ver detalles' }}
           </button>
         </div>
 
         <!-- Detalles expandidos -->
-        <div v-if="expandedOrders.has(order.numero)" class="mt-4 border-t border-stone-200 pt-4">
+        <div v-if="expandedOrders[order.numero]" class="mt-4 border-t border-stone-200 pt-4">
           <div v-if="!orderDetails[order.numero]" class="text-sm text-stone-500">Cargando...</div>
           <div v-else-if="orderDetails[order.numero]?.error" class="text-sm text-rose-600">No se pudieron cargar los detalles.</div>
           <div v-else>

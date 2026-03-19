@@ -16,17 +16,40 @@ const mapImage = (image: string | null) =>
 
 const qty = ref(1)
 const added = ref(false)
+const stockError = ref('')
+
+const stockDisponible = computed(() => product.value?.variantes?.[0]?.stock ?? 0)
+
 const addToCart_new = () => {
+  stockError.value = ''
   if (!product.value) return
+  const stock = stockDisponible.value
+  if (stock === 0) { stockError.value = 'Producto agotado'; return }
+  if (qty.value > stock) { stockError.value = `Solo hay ${stock} unidad${stock !== 1 ? 'es' : ''} disponible${stock !== 1 ? 's' : ''}`; return }
+
   const itemId = String(product.value.id)
   const existingQty = cart.lines.find((l) => l.id === itemId)?.quantity ?? 0
-  cart.addItem({
+  if (existingQty + qty.value > stock) {
+    stockError.value = `Solo puedes agregar ${stock - existingQty} más (total en carrito: ${existingQty})`
+    return
+  }
+
+  const result = cart.addItem({
     id: itemId,
     productId: product.value.id,
     name: product.value.nombre,
     price: Number(product.value.precio),
-    image: mapImage(product.value.imagen_principal)
+    image: mapImage(product.value.imagen_principal),
+    stock,
   })
+
+  if (!result.success) {
+    stockError.value = result.reason === 'stock'
+      ? `Solo hay ${stock} unidad${stock !== 1 ? 'es' : ''} disponible${stock !== 1 ? 's' : ''}`
+      : 'Producto agotado'
+    return
+  }
+
   cart.setQuantity(itemId, existingQty + qty.value)
   added.value = true
   qty.value = 1
@@ -199,6 +222,7 @@ const enviarResena = async () => {
                 :disabled="qty <= 1" @click="qty = Math.max(1, qty - 1)">&#8722;</button>
               <span class="join-item flex items-center justify-center w-10 text-sm font-bold border-y border-base-300 bg-base-100">{{ qty }}</span>
               <button type="button" class="join-item btn btn-ghost btn-sm border border-base-300"
+                :disabled="qty >= stockDisponible"
                 @click="qty++">+</button>
             </div>
           </div>
@@ -208,7 +232,7 @@ const enviarResena = async () => {
           <button type="button"
             class="btn btn-primary btn-lg flex-1 sm:flex-none"
             :class="{ 'btn-success': added }"
-            :disabled="(product.variantes?.[0]?.stock ?? 0) === 0"
+            :disabled="stockDisponible === 0"
             @click="addToCart_new">
             {{ added ? '✓ Agregado al carrito' : 'Agregar al carrito' }}
           </button>
@@ -221,6 +245,12 @@ const enviarResena = async () => {
           </a>
           <NuxtLink to="/catalogo" class="btn btn-outline btn-lg">← Catálogo</NuxtLink>
         </div>
+        <p v-if="stockError" class="mt-3 text-sm text-error font-medium flex items-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          {{ stockError }}
+        </p>
       </div>
     </div>
 

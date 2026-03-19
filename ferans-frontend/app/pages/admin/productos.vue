@@ -153,7 +153,7 @@ const form = reactive({
   slug: '',
   descripcion: '',
   descripcion_corta: '',
-  precio: 0,
+  precio: null as number | null,
   genero: 'Unisex' as 'Hombre' | 'Mujer' | 'Unisex',
   imagen_principal: '',
   categoria_id: 0
@@ -178,7 +178,7 @@ watch(() => form.nombre, (value) => {
 })
 
 const create = async () => {
-  if (!form.nombre.trim() || !form.slug.trim() || !form.categoria_id || form.precio <= 0) {
+  if (!form.nombre.trim() || !form.slug.trim() || !form.categoria_id || !form.precio || form.precio <= 0) {
     formError.value = 'Completa nombre, slug, categoria y precio'
     return
   }
@@ -221,7 +221,7 @@ const resetForm = () => {
   form.slug = ''
   form.descripcion = ''
   form.descripcion_corta = ''
-  form.precio = 0
+  form.precio = null
   form.genero = 'Unisex'
   form.imagen_principal = ''
   form.categoria_id = 0
@@ -437,19 +437,45 @@ const adjustStock = async (varianteId: number) => {
     <article class="card-surface p-5">
       <h2 class="text-lg font-black text-stone-900">{{ editingProductId ? `Editar producto #${editingProductId}` : 'Nuevo producto' }}</h2>
       <div class="mt-4 grid gap-3 md:grid-cols-2">
-        <input v-model="form.nombre" type="text" placeholder="Nombre" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
-        <input v-model="form.slug" type="text" placeholder="Slug" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
-        <input v-model.number="form.precio" type="number" min="1" placeholder="Precio" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
-        <select v-model.number="form.categoria_id" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
-          <option :value="0">Selecciona categoria</option>
-          <option v-for="cat in categorias" :key="cat.id" :value="cat.id">{{ cat.nombre }}</option>
-        </select>
-        <select v-model="form.genero" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
-          <option value="Unisex">Unisex</option>
-          <option value="Hombre">Hombre</option>
-          <option value="Mujer">Mujer</option>
-        </select>
-        <input v-model="form.imagen_principal" type="text" placeholder="URL imagen principal" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Nombre *</label>
+          <input v-model="form.nombre" type="text" placeholder="Ej: Perfume Chanel N°5" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Slug (URL) *</label>
+          <input v-model="form.slug" type="text" placeholder="perfume-chanel-n5" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Precio (L) *</label>
+          <input v-model.number="form.precio" type="number" min="1" step="0.01" placeholder="Ej: 250.00" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Categoría *</label>
+          <select v-model.number="form.categoria_id" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
+            <option :value="0">Selecciona categoría</option>
+            <option v-for="cat in categorias" :key="cat.id" :value="cat.id">{{ cat.nombre }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Género</label>
+          <select v-model="form.genero" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
+            <option value="Unisex">Unisex</option>
+            <option value="Hombre">Hombre</option>
+            <option value="Mujer">Mujer</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Imagen principal</label>
+          <div class="flex gap-2">
+            <input v-model="form.imagen_principal" type="text" placeholder="https://... o sube un archivo" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm flex-1" />
+            <label v-if="editingProductId" class="button-soft cursor-pointer whitespace-nowrap" :class="{ 'opacity-50': imagenSubiendo }" title="Subir imagen">
+              📷 Subir
+              <input type="file" accept="image/*" class="hidden" :disabled="imagenSubiendo" @change="async (e) => { const url = await subirImagenProducto(editingProductId!, (e.target as HTMLInputElement).files![0]); if (url) form.imagen_principal = url; (e.target as HTMLInputElement).value = '' }" />
+            </label>
+          </div>
+          <p v-if="editingProductId" class="text-xs text-stone-400 mt-1">Sube una imagen o escribe la URL directamente</p>
+          <p v-else class="text-xs text-stone-400 mt-1">Escribe la URL ahora. Podrás subir imagen desde la lista una vez creado.</p>
+        </div>
       </div>
       <textarea v-model="form.descripcion_corta" rows="2" placeholder="Descripcion corta" class="mt-3 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
       <textarea v-model="form.descripcion" rows="3" placeholder="Descripcion completa" class="mt-3 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />

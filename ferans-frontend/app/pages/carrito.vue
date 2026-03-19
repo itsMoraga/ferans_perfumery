@@ -84,6 +84,7 @@ const irACheckout = () => {
                     @click="cart.decrementItem(item.id)">−</button>
                   <span class="text-sm font-bold w-6 text-center">{{ item.quantity }}</span>
                   <button class="btn btn-xs btn-ghost border border-base-300"
+                    :disabled="item.stock > 0 && item.quantity >= item.stock"
                     @click="cart.incrementItem(item.id)">+</button>
                 </div>
               </div>
