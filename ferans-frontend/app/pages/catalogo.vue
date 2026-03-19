@@ -4,12 +4,14 @@ import { useCartStore } from '~/stores/cart'
 
 const api = useFeransApi()
 const cart = useCartStore()
+const route = useRoute()
 
-const search = ref('')
-const selectedCategory = ref('')
-const selectedGenero = ref('')
+const search = ref(route.query.buscar ? String(route.query.buscar) : '')
+const selectedCategory = ref(route.query.categoria ? String(route.query.categoria) : '')
+const selectedGenero = ref(route.query.genero ? String(route.query.genero) : '')
 const minPrecio = ref('')
 const maxPrecio = ref('')
+const sortOrder = ref('')
 const page = ref(1)
 const limit = 12
 const filtersOpen = ref(false)
@@ -17,7 +19,7 @@ const filtersOpen = ref(false)
 const { data: catData } = await useAsyncData('catalog-categories', () => api.getCategories())
 const categories = computed(() => catData.value ?? [])
 
-watch([search, selectedCategory, selectedGenero, minPrecio, maxPrecio], () => { page.value = 1 })
+watch([search, selectedCategory, selectedGenero, minPrecio, maxPrecio, sortOrder], () => { page.value = 1 })
 
 const queryParams = computed(() => {
   const p: Record<string, string | number> = { page: page.value, limit }
@@ -26,6 +28,7 @@ const queryParams = computed(() => {
   if (selectedGenero.value)   p.genero    = selectedGenero.value
   if (minPrecio.value)        p.minPrecio = minPrecio.value
   if (maxPrecio.value)        p.maxPrecio = maxPrecio.value
+  if (sortOrder.value)        p.ordenar   = sortOrder.value
   return p
 })
 
@@ -72,6 +75,14 @@ const addToCart = (id: number) => {
 
 <template>
   <div>
+    <!-- Breadcrumbs -->
+    <div class="text-sm breadcrumbs mb-4 text-base-content/50">
+      <ul>
+        <li><NuxtLink to="/">Inicio</NuxtLink></li>
+        <li>Catálogo</li>
+      </ul>
+    </div>
+
     <!-- Header -->
     <div class="mb-6 flex items-end justify-between">
       <div>
@@ -184,7 +195,11 @@ const addToCart = (id: number) => {
                 <span class="badge badge-ghost badge-sm">{{ item.categoria?.nombre || 'Sin categoría' }}</span>
                 <span class="badge badge-ghost badge-sm">{{ item.genero }}</span>
                 <span
-                  v-if="(item.variantes?.[0]?.stock ?? 0) <= 5"
+                  v-if="(item.variantes?.[0]?.stock ?? 0) === 0"
+                  class="badge badge-error badge-sm"
+                >Agotado</span>
+                <span
+                  v-else-if="(item.variantes?.[0]?.stock ?? 0) <= 5"
                   class="badge badge-warning badge-sm"
                 >Últimas unidades</span>
               </div>

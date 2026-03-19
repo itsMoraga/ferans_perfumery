@@ -13,3 +13,22 @@ a, button {
   transition-duration: 150ms;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+/* ── Aliases de compatibilidad (usan DaisyUI internamente) ───────────── */
+@layer components {
+  .card-surface {
+    @apply rounded-2xl bg-base-100 border border-base-300 shadow-sm;
+  }
+  .button-brand {
+    @apply btn btn-primary btn-sm;
+  }
+  .button-soft {
+    @apply btn btn-ghost btn-sm border border-base-300;
+  }
+  .button-primary {
+    @apply btn btn-primary btn-sm;
+  }
+  .input-brand {
+    @apply input input-bordered input-sm w-full;
+  }
+}

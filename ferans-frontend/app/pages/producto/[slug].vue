@@ -14,21 +14,45 @@ const { data: product, pending, error } = await useAsyncData(
 const mapImage = (image: string | null) =>
   image || 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=80'
 
+const qty = ref(1)
 const added = ref(false)
 const addToCart_new = () => {
   if (!product.value) return
+  const itemId = String(product.value.id)
+  const existingQty = cart.lines.find((l) => l.id === itemId)?.quantity ?? 0
   cart.addItem({
-    id: String(product.value.id),
+    id: itemId,
     productId: product.value.id,
     name: product.value.nombre,
     price: Number(product.value.precio),
     image: mapImage(product.value.imagen_principal)
   })
+  cart.setQuantity(itemId, existingQty + qty.value)
   added.value = true
+  qty.value = 1
   setTimeout(() => { added.value = false }, 2000)
 }
 
 const addToCart = () => addToCart_new()
+
+const whatsappLink = computed(() => {
+  if (!product.value) return '#'
+  const text = `¡Hola! Me interesa el producto: ${product.value.nombre}. ¿Está disponible?`
+  return `https://wa.me/50499661903?text=${encodeURIComponent(text)}`
+})
+
+// Productos relacionados
+const { data: relatedData } = await useAsyncData(
+  `related-${route.params.slug}`,
+  () => {
+    const slug = product.value?.categoria?.slug
+    if (!slug) return Promise.resolve(null)
+    return api.getProducts({ categoria: slug, limit: 5 })
+  }
+)
+const relatedProducts = computed(() =>
+  (relatedData.value?.results ?? []).filter((p: any) => p.id !== product.value?.id).slice(0, 4)
+)
 
 // ── Reseñas ──────────────────────────────────────────────────────────────────
 const { data: resenasData } = await useAsyncData(
@@ -137,8 +161,19 @@ const enviarResena = async () => {
           </div>
         </div>
 
-        <div class="mt-8">
+        <div class="mt-8 flex items-end justify-between gap-4 flex-wrap">
           <span class="text-4xl font-black">L {{ Number(product.precio).toLocaleString('es-HN') }}</span>
+          <!-- Selector de cantidad -->
+          <div class="flex items-center gap-2">
+            <span class="text-sm text-base-content/60">Cantidad</span>
+            <div class="join">
+              <button type="button" class="join-item btn btn-ghost btn-sm border border-base-300"
+                :disabled="qty <= 1" @click="qty = Math.max(1, qty - 1)">&#8722;</button>
+              <span class="join-item flex items-center justify-center w-10 text-sm font-bold border-y border-base-300 bg-base-100">{{ qty }}</span>
+              <button type="button" class="join-item btn btn-ghost btn-sm border border-base-300"
+                @click="qty++">+</button>
+            </div>
+          </div>
         </div>
 
         <div class="flex flex-wrap gap-3 mt-4">
@@ -149,8 +184,40 @@ const enviarResena = async () => {
             @click="addToCart_new">
             {{ added ? '✓ Agregado al carrito' : 'Agregar al carrito' }}
           </button>
+          <a :href="whatsappLink" target="_blank" rel="noopener noreferrer"
+            class="btn btn-success btn-lg gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+            </svg>
+            Pedir por WhatsApp
+          </a>
           <NuxtLink to="/catalogo" class="btn btn-outline btn-lg">← Catálogo</NuxtLink>
         </div>
+      </div>
+    </div>
+
+    <!-- Productos relacionados -->
+    <div v-if="relatedProducts.length" class="mt-14">
+      <div class="divider">
+        <span class="text-sm font-bold text-base-content/50 uppercase tracking-widest">También te puede gustar</span>
+      </div>
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 mt-6">
+        <article
+          v-for="rel in relatedProducts" :key="rel.id"
+          class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md transition-shadow overflow-hidden group"
+        >
+          <figure class="overflow-hidden h-44">
+            <img :src="mapImage(rel.imagen_principal)" :alt="rel.nombre"
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          </figure>
+          <div class="card-body p-4">
+            <h3 class="card-title text-sm font-bold leading-snug line-clamp-2">{{ rel.nombre }}</h3>
+            <div class="card-actions justify-between items-center mt-2">
+              <span class="font-black text-sm">L {{ Number(rel.precio).toLocaleString('es-HN') }}</span>
+              <NuxtLink :to="`/producto/${rel.slug}`" class="btn btn-primary btn-xs">Ver</NuxtLink>
+            </div>
+          </div>
+        </article>
       </div>
     </div>
 
