@@ -1,8 +1,10 @@
 const express = require('express');
+const authCliente = require('../../middlewares/authCliente');
 const clienteController = require('../../controllers/cliente.controller');
 
 const router = express.Router();
 
-router.post('/historial', clienteController.historial); // público
+// GET /clientes/me/pedidos — requiere JWT de cliente
+router.get('/me/pedidos', authCliente, clienteController.misPedidos);
 
 module.exports = router;

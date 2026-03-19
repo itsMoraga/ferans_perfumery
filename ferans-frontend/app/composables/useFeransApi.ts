@@ -126,12 +126,6 @@ export const useFeransApi = () => {
     comentario?: string
   }) => apiFetch<{ message: string; id: number }>('/resenas', { method: 'POST', body: payload })
 
-  const getHistorialCliente = async (telefono: string) =>
-    apiFetch<{
-      cliente: { nombre: string; telefono: string; email: string | null; ciudad: string | null }
-      pedidos: ApiPedidoHistorial[]
-    }>('/clientes/historial', { method: 'POST', body: { telefono } })
-
   const despacharPedido = async (numero: string, payload: { numero_guia: string; empresa_envio?: string }) =>
     apiFetch<ApiOrderTracking>(`/pedidos/${numero}/despachar`, { method: 'PATCH', body: payload })
 
@@ -167,7 +161,6 @@ export const useFeransApi = () => {
     trackOrder,
     getResenas,
     crearResena,
-    getHistorialCliente,
     despacharPedido,
     uploadPaymentProof,
     paypalCreateOrder,

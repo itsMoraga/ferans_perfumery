@@ -3,10 +3,15 @@ import { useCartStore } from '~/stores/cart'
 
 const cart = useCartStore()
 const router = useRouter()
+const { cliente, isAuthenticated, logout, inicializar } = useClienteAuth()
 
 const mobileMenuOpen = ref(false)
 const searchOpen = ref(false)
 const searchQuery = ref('')
+
+onMounted(async () => {
+  await inicializar()
+})
 
 const doSearch = () => {
   if (!searchQuery.value.trim()) return
@@ -78,6 +83,34 @@ const doSearch = () => {
             <span class="hidden sm:inline text-sm">Carrito</span>
           </NuxtLink>
 
+          <!-- Cuenta: autenticado → dropdown; no autenticado → botón Ingresar -->
+          <div v-if="isAuthenticated" class="dropdown dropdown-end hidden md:block">
+            <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-1.5">
+              <div class="avatar placeholder" v-if="!cliente?.foto_perfil">
+                <div class="bg-secondary text-white rounded-full w-7 h-7 text-xs font-bold flex items-center justify-center">
+                  {{ cliente?.nombre?.charAt(0).toUpperCase() }}
+                </div>
+              </div>
+              <img v-else :src="cliente.foto_perfil" :alt="cliente.nombre" class="w-7 h-7 rounded-full object-cover" />
+              <span class="text-sm max-w-[100px] truncate">{{ cliente?.nombre?.split(' ')[0] }}</span>
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+            <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box shadow-lg border border-base-300 z-50 w-48 mt-1 p-1">
+              <li class="px-3 py-2 border-b border-base-200">
+                <span class="text-xs text-base-content/50 font-medium block truncate">{{ cliente?.email || cliente?.telefono }}</span>
+              </li>
+              <li><NuxtLink to="/cuenta" class="hover:bg-base-200 rounded px-3 py-2 text-sm">Mi cuenta</NuxtLink></li>
+              <li><NuxtLink to="/cuenta" class="hover:bg-base-200 rounded px-3 py-2 text-sm">Mis pedidos</NuxtLink></li>
+              <li class="border-t border-base-200 mt-1">
+                <button @click="logout" class="hover:bg-base-200 rounded px-3 py-2 text-sm text-error w-full text-left">Cerrar sesión</button>
+              </li>
+            </ul>
+          </div>
+          <NuxtLink v-else to="/cuenta/login" class="btn btn-ghost btn-sm hidden md:flex gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            Ingresar
+          </NuxtLink>
+
           <!-- Búsqueda móvil -->
           <button class="btn btn-ghost btn-sm md:hidden" @click="searchOpen = !searchOpen">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -109,7 +142,12 @@ const doSearch = () => {
       <div class="flex flex-col px-4 py-3 gap-1">
         <NuxtLink to="/catalogo" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">🛍️ Catálogo</NuxtLink>
         <NuxtLink to="/seguimiento" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">📦 Rastrear pedido</NuxtLink>
-        <NuxtLink to="/mis-pedidos" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">📋 Mis pedidos</NuxtLink>
+        <NuxtLink to="/cuenta" class="py-2 text-sm font-medium border-b border-base-200" @click="mobileMenuOpen = false">
+          {{ isAuthenticated ? `👤 Mi cuenta (${cliente?.nombre?.split(' ')[0]})` : '👤 Ingresar / Registro' }}
+        </NuxtLink>
+        <button v-if="isAuthenticated" @click="logout(); mobileMenuOpen = false" class="py-2 text-sm text-error text-left border-b border-base-200">
+          🚪 Cerrar sesión
+        </button>
         <a href="https://wa.me/50499661903" target="_blank" rel="noopener noreferrer"
           class="py-2 text-sm font-medium text-green-600" @click="mobileMenuOpen = false">
           💬 Contactar por WhatsApp

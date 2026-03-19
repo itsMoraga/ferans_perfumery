@@ -6,23 +6,10 @@ const Pedido = require('../models/pedido.model');
 const DetallePedido = require('../models/detalle-pedido.model');
 const Producto = require('../models/producto.model');
 
-// POST /clientes/historial — público
-// Body: { telefono }
-// Devuelve todos los pedidos del cliente con items incluidos
-const historial = catchAsync(async (req, res) => {
-  const { telefono } = req.body;
-
-  if (!telefono || !String(telefono).trim()) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'El número de teléfono es requerido');
-  }
-
-  const cliente = await Cliente.findOne({
-    where: { telefono: String(telefono).trim() },
-  });
-
-  if (!cliente) {
-    throw new ApiError(httpStatus.NOT_FOUND, 'No se encontró ningún cliente con ese número de teléfono');
-  }
+// GET /clientes/me/pedidos — requiere authCliente
+// Devuelve el historial de pedidos del cliente autenticado
+const misPedidos = catchAsync(async (req, res) => {
+  const cliente = req.cliente; // inyectado por authCliente
 
   const pedidos = await Pedido.findAll({
     where: { cliente_id: cliente.id },
@@ -44,9 +31,10 @@ const historial = catchAsync(async (req, res) => {
       telefono: cliente.telefono,
       email: cliente.email,
       ciudad: cliente.ciudad,
+      email_verificado: cliente.email_verificado,
     },
     pedidos,
   });
 });
 
-module.exports = { historial };
+module.exports = { misPedidos };

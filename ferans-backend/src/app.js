@@ -9,7 +9,7 @@ const passport = require('passport');
 const httpStatus = require('http-status');
 const config = require('./config/config');
 const morgan = require('./config/morgan');
-const { jwtStrategy } = require('./config/passport');
+const { jwtStrategy, jwtClienteStrategy, googleStrategy } = require('./config/passport');
 const { authLimiter } = require('./middlewares/rateLimiter');
 const routes = require('./routes/v1');
 const { errorConverter, errorHandler } = require('./middlewares/error');
@@ -48,6 +48,8 @@ app.options('*', cors());
 // jwt authentication
 app.use(passport.initialize());
 passport.use('jwt', jwtStrategy);
+passport.use('jwt-cliente', jwtClienteStrategy);
+passport.use('google-cliente', googleStrategy);
 
 // limit repeated failed requests to auth endpoints
 if (config.env === 'production') {

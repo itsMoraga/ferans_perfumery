@@ -3,6 +3,8 @@ const catchAsync = require('../utils/catchAsync');
 const ApiError = require('../utils/ApiError');
 const Resena = require('../models/resena.model');
 const Producto = require('../models/producto.model');
+const DetallePedido = require('../models/detalle-pedido.model');
+const Pedido = require('../models/pedido.model');
 
 // GET /resenas?producto_id=:id  — público, solo aprobadas
 const listar = catchAsync(async (req, res) => {
@@ -18,12 +20,13 @@ const listar = catchAsync(async (req, res) => {
   res.json(resenas);
 });
 
-// POST /resenas — público, crea reseña pendiente de aprobación
+// POST /resenas — requiere login de cliente + haber comprado el producto
 const crear = catchAsync(async (req, res) => {
-  const { producto_id, autor, calificacion, comentario } = req.body;
+  const { producto_id, calificacion, comentario } = req.body;
+  const cliente = req.cliente; // inyectado por authCliente middleware
 
-  if (!producto_id || !autor || !calificacion) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'producto_id, autor y calificacion son requeridos');
+  if (!producto_id || !calificacion) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'producto_id y calificacion son requeridos');
   }
 
   const cal = parseInt(calificacion);
@@ -34,9 +37,34 @@ const crear = catchAsync(async (req, res) => {
   const producto = await Producto.findByPk(producto_id);
   if (!producto) throw new ApiError(httpStatus.NOT_FOUND, 'Producto no encontrado');
 
+  // Verificar que el cliente haya comprado este producto
+  const compra = await DetallePedido.findOne({
+    where: { producto_id },
+    include: [{
+      model: Pedido,
+      as: 'pedido',
+      where: { cliente_id: cliente.id, estado: 'entregado' },
+      required: true,
+    }],
+  });
+
+  if (!compra) {
+    throw new ApiError(
+      httpStatus.FORBIDDEN,
+      'Solo puedes reseñar productos que hayas comprado y recibido'
+    );
+  }
+
+  // Verificar que no haya reseñado ya este producto
+  const yaReseno = await Resena.findOne({ where: { producto_id, cliente_id: cliente.id } });
+  if (yaReseno) {
+    throw new ApiError(httpStatus.CONFLICT, 'Ya dejaste una reseña para este producto');
+  }
+
   const resena = await Resena.create({
     producto_id,
-    autor: String(autor).trim().slice(0, 100),
+    cliente_id: cliente.id,
+    autor: cliente.nombre,
     calificacion: cal,
     comentario: comentario ? String(comentario).trim() : null,
     aprobada: false,

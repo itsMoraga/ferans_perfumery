@@ -67,7 +67,9 @@ const promedioCalificacion = computed(() => {
   return (suma / resenas.value.length).toFixed(1)
 })
 
-const form = reactive({ autor: '', calificacion: 0, comentario: '' })
+const { isAuthenticated, token: clienteToken } = useClienteAuth()
+
+const form = reactive({ calificacion: 0, comentario: '' })
 const formError = ref('')
 const formSuccess = ref('')
 const enviando = ref(false)
@@ -76,22 +78,28 @@ const hoverStar = ref(0)
 const enviarResena = async () => {
   formError.value = ''
   formSuccess.value = ''
-  if (!form.autor.trim()) { formError.value = 'Ingresa tu nombre.'; return }
+  if (!isAuthenticated.value) { formError.value = 'Debes iniciar sesión para dejar una reseña.'; return }
   if (!form.calificacion) { formError.value = 'Selecciona una calificación.'; return }
   enviando.value = true
   try {
-    await api.crearResena({
-      producto_id: product.value!.id,
-      autor: form.autor.trim(),
-      calificacion: form.calificacion,
-      comentario: form.comentario.trim() || undefined,
+    const config = useRuntimeConfig()
+    await $fetch(`${config.public.apiBase}/resenas`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${clienteToken.value}` },
+      body: {
+        producto_id: product.value!.id,
+        calificacion: form.calificacion,
+        comentario: form.comentario.trim() || undefined,
+      },
     })
     formSuccess.value = '¡Gracias! Tu reseña está pendiente de aprobación.'
-    form.autor = ''
     form.calificacion = 0
     form.comentario = ''
-  } catch {
-    formError.value = 'No se pudo enviar la reseña. Intenta de nuevo.'
+  } catch (e: any) {
+    const msg = e?.data?.message || ''
+    if (msg.includes('solo puedes dejar una')) formError.value = 'Ya dejaste una reseña para este producto.'
+    else if (msg.includes('verificar una compra')) formError.value = 'Solo puedes reseñar productos que hayas comprado y recibido.'
+    else formError.value = 'No se pudo enviar la reseña. Intenta de nuevo.'
   } finally {
     enviando.value = false
   }
@@ -246,48 +254,54 @@ const enviarResena = async () => {
       </p>
 
       <!-- Formulario reseña -->
-      <div class="card bg-base-100 border border-base-300 shadow-sm mt-8 max-w-lg">
-        <div class="card-body p-6">
-          <h3 class="font-bold mb-4">Deja tu reseña</h3>
-          <form class="space-y-4" @submit.prevent="enviarResena">
-            <div class="form-control">
-              <label class="label">
-                <span class="label-text font-medium">Tu nombre</span>
-              </label>
-              <input v-model="form.autor" type="text" maxlength="100"
-                placeholder="Ej. María García" class="input input-bordered input-sm" />
-            </div>
+      <div class="mt-8 max-w-lg">
+        <!-- No autenticado -->
+        <div v-if="!isAuthenticated" class="alert border border-base-300 bg-base-100">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-sm">
+            <NuxtLink :to="`/cuenta/login?redirect=/producto/${route.params.slug}`" class="link link-primary font-semibold">Inicia sesión</NuxtLink>
+            para dejar una reseña. Solo clientes con compras entregadas pueden opinar.
+          </span>
+        </div>
 
-            <div class="form-control">
-              <label class="label">
-                <span class="label-text font-medium">Calificación</span>
-              </label>
-              <div class="flex gap-1">
-                <button v-for="n in 5" :key="n" type="button"
-                  class="text-2xl transition-colors"
-                  :class="n <= (hoverStar || form.calificacion) ? 'text-amber-400' : 'text-base-300'"
-                  @mouseenter="hoverStar = n" @mouseleave="hoverStar = 0"
-                  @click="form.calificacion = n">★</button>
+        <!-- Autenticado -->
+        <div v-else class="card bg-base-100 border border-base-300 shadow-sm">
+          <div class="card-body p-6">
+            <h3 class="font-bold mb-4">Deja tu reseña</h3>
+            <form class="space-y-4" @submit.prevent="enviarResena">
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-medium">Calificación</span>
+                </label>
+                <div class="flex gap-1">
+                  <button v-for="n in 5" :key="n" type="button"
+                    class="text-2xl transition-colors"
+                    :class="n <= (hoverStar || form.calificacion) ? 'text-amber-400' : 'text-base-300'"
+                    @mouseenter="hoverStar = n" @mouseleave="hoverStar = 0"
+                    @click="form.calificacion = n">★</button>
+                </div>
               </div>
-            </div>
 
-            <div class="form-control">
-              <label class="label">
-                <span class="label-text font-medium">
-                  Comentario <span class="text-base-content/40">(opcional)</span>
-                </span>
-              </label>
-              <textarea v-model="form.comentario" rows="3" maxlength="1000"
-                placeholder="Cuéntanos tu experiencia..."
-                class="textarea textarea-bordered textarea-sm" />
-            </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text font-medium">
+                    Comentario <span class="text-base-content/40">(opcional)</span>
+                  </span>
+                </label>
+                <textarea v-model="form.comentario" rows="3" maxlength="1000"
+                  placeholder="Cuéntanos tu experiencia..."
+                  class="textarea textarea-bordered textarea-sm" />
+              </div>
 
-            <button type="submit" class="btn btn-primary btn-sm" :disabled="enviando">
-              {{ enviando ? 'Enviando...' : 'Enviar reseña' }}
-            </button>
-            <div v-if="formError" class="alert alert-error text-sm py-2">{{ formError }}</div>
-            <div v-if="formSuccess" class="alert alert-success text-sm py-2">{{ formSuccess }}</div>
-          </form>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="enviando">
+                {{ enviando ? 'Enviando...' : 'Enviar reseña' }}
+              </button>
+              <div v-if="formError" class="alert alert-error text-sm py-2">{{ formError }}</div>
+              <div v-if="formSuccess" class="alert alert-success text-sm py-2">{{ formSuccess }}</div>
+            </form>
+          </div>
         </div>
       </div>
     </div>

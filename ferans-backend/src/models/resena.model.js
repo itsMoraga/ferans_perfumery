@@ -9,6 +9,11 @@ const Resena = sequelize.define('Resena', {
     allowNull: false,
     references: { model: 'productos', key: 'id' },
   },
+  cliente_id: {
+    type: DataTypes.INTEGER.UNSIGNED,
+    allowNull: true,  // nullable para reseñas antiguas sin cuenta
+    references: { model: 'clientes', key: 'id' },
+  },
   autor: { type: DataTypes.STRING(100), allowNull: false },
   calificacion: { type: DataTypes.TINYINT.UNSIGNED, allowNull: false }, // 1–5
   comentario: { type: DataTypes.TEXT, allowNull: true },
