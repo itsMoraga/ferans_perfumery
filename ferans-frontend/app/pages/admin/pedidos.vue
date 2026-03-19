@@ -53,6 +53,10 @@ const buildOrdersPath = () => {
   if (filters.estado) params.append('estado', filters.estado)
   if (filters.metodo_pago) params.append('metodo_pago', filters.metodo_pago)
 
+  const { from, to } = getDateRange()
+  if (from) params.append('fecha_desde', from)
+  if (to) params.append('fecha_hasta', to)
+
   return `/pedidos?${params.toString()}`
 }
 
@@ -86,6 +90,51 @@ const activeFilterChips = computed(() => {
 
 const updatingOrder = ref('')
 const payingOrder = ref('')
+
+// Filtro por fecha
+const filtroFecha = ref<'' | 'hoy' | 'semana' | 'mes'>('')
+
+// Expandir detalles de pedido
+const expandedOrders = ref(new Set<string>())
+const orderDetails = ref<Record<string, any>>({})
+
+const toggleExpand = async (numero: string) => {
+  if (expandedOrders.value.has(numero)) {
+    expandedOrders.value.delete(numero)
+    // Forzar reactividad
+    expandedOrders.value = new Set(expandedOrders.value)
+  } else {
+    expandedOrders.value = new Set([...expandedOrders.value, numero])
+    if (!orderDetails.value[numero]) {
+      try {
+        orderDetails.value[numero] = await auth.authFetch<any>(`/pedidos/${numero}`)
+      } catch {
+        orderDetails.value[numero] = { error: true }
+      }
+    }
+  }
+}
+
+const getDateRange = () => {
+  const now = new Date()
+  if (filtroFecha.value === 'hoy') {
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+    const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString()
+    return { from, to }
+  }
+  if (filtroFecha.value === 'semana') {
+    const dayOfWeek = now.getDay()
+    const from = new Date(now)
+    from.setDate(now.getDate() - dayOfWeek)
+    from.setHours(0, 0, 0, 0)
+    return { from: from.toISOString(), to: '' }
+  }
+  if (filtroFecha.value === 'mes') {
+    const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+    return { from, to: '' }
+  }
+  return { from: '', to: '' }
+}
 
 // Modal despacho
 const despachoModal = reactive({
@@ -181,6 +230,7 @@ const applyFilters = async () => {
 const clearFilters = async () => {
   filters.estado = ''
   filters.metodo_pago = ''
+  filtroFecha.value = ''
   page.value = 1
   await syncQuery()
   await refresh()
@@ -250,6 +300,12 @@ const statusClass: Record<string, string> = {
         <p class="text-sm font-semibold text-stone-600">Activos: {{ activeFilterCount }}</p>
       </div>
       <div class="mt-4 grid gap-3 md:grid-cols-3">
+        <select v-model="filtroFecha" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
+          <option value="">Todos los períodos</option>
+          <option value="hoy">Hoy</option>
+          <option value="semana">Esta semana</option>
+          <option value="mes">Este mes</option>
+        </select>
         <select v-model="filters.estado" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">
           <option value="">Todos los estados</option>
           <option value="Pendiente">Pendiente</option>
@@ -329,6 +385,48 @@ const statusClass: Record<string, string> = {
           >
             Rechazar pago
           </button>
+          <button
+            type="button"
+            class="button-soft ml-auto"
+            @click="toggleExpand(order.numero)"
+          >
+            {{ expandedOrders.has(order.numero) ? '\u25b2 Ocultar detalles' : '\u25bc Ver detalles' }}
+          </button>
+        </div>
+
+        <!-- Detalles expandidos -->
+        <div v-if="expandedOrders.has(order.numero)" class="mt-4 border-t border-stone-200 pt-4">
+          <div v-if="!orderDetails[order.numero]" class="text-sm text-stone-500">Cargando...</div>
+          <div v-else-if="orderDetails[order.numero]?.error" class="text-sm text-rose-600">No se pudieron cargar los detalles.</div>
+          <div v-else>
+            <p class="text-xs font-semibold text-stone-500 mb-2">Fecha: {{ orderDetails[order.numero]?.createdAt ? new Date(orderDetails[order.numero].createdAt).toLocaleString('es-HN') : '-' }}</p>
+            <p v-if="orderDetails[order.numero]?.direccion" class="text-xs text-stone-600 mb-2">
+              📍 {{ orderDetails[order.numero].direccion.calle }}, {{ orderDetails[order.numero].direccion.ciudad }}
+            </p>
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="text-left text-xs text-stone-500 border-b border-stone-200">
+                  <th class="py-1 pr-4 font-semibold">Producto</th>
+                  <th class="py-1 pr-4 font-semibold text-center">Cant.</th>
+                  <th class="py-1 font-semibold text-right">Precio</th>
+                  <th class="py-1 pl-4 font-semibold text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(linea, i) in (orderDetails[order.numero]?.lineas || orderDetails[order.numero]?.items || [])"
+                  :key="i"
+                  class="border-b border-stone-100"
+                >
+                  <td class="py-1.5 pr-4 font-medium">{{ linea.nombre || linea.producto?.nombre }}</td>
+                  <td class="py-1.5 pr-4 text-center">{{ linea.cantidad }}</td>
+                  <td class="py-1.5 text-right">L {{ Number(linea.precio_unitario || linea.precio).toLocaleString('es-HN') }}</td>
+                  <td class="py-1.5 pl-4 text-right font-bold">L {{ Number((linea.precio_unitario || linea.precio) * linea.cantidad).toLocaleString('es-HN') }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="text-right font-black text-stone-900 mt-2">Total: L {{ Number(order.total).toLocaleString('es-HN') }}</p>
+          </div>
         </div>
       </article>
     </div>

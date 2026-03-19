@@ -102,6 +102,52 @@ const variantForm = reactive({
 
 const stockAdjust = reactive<Record<number, number>>({})
 
+// Vista: tabla o tarjeta
+const vistaProductos = ref<'tabla' | 'tarjeta'>('tabla')
+
+// Subir imagen del producto
+const imagenSubiendo = ref(false)
+const imagenError = ref('')
+
+const subirImagenProducto = async (productId: number, file: File) => {
+  imagenSubiendo.value = true
+  imagenError.value = ''
+  try {
+    const formData = new FormData()
+    formData.append('imagen', file)
+    const config = useRuntimeConfig()
+    const res = await $fetch<{ url: string }>(`${config.public.apiBase}/productos/${productId}/imagen`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${auth.token.value}` },
+      body: formData,
+    })
+    await refresh()
+    return res.url
+  } catch {
+    imagenError.value = 'No se pudo subir la imagen'
+    return null
+  } finally {
+    imagenSubiendo.value = false
+  }
+}
+
+const handleImageUpload = async (productId: number, event: Event) => {
+  const target = event.target as HTMLInputElement
+  const files = target.files
+  if (!files?.length) return
+  for (const file of Array.from(files)) {
+    await subirImagenProducto(productId, file)
+  }
+  target.value = ''
+}
+
+const mapImage = (url?: string | null) => {
+  if (!url) return '/placeholder-product.png'
+  if (url.startsWith('http')) return url
+  const config = useRuntimeConfig()
+  return `${config.public.apiBase?.replace('/api', '')}${url}`
+}
+
 const form = reactive({
   nombre: '',
   slug: '',
@@ -332,6 +378,13 @@ const adjustStock = async (varianteId: number) => {
         </button>
         <p v-if="copyMessage" class="text-xs font-semibold text-stone-600">{{ copyMessage }}</p>
         <label class="ml-auto flex items-center gap-2 text-sm text-stone-600">
+          Vista
+          <select v-model="vistaProductos" class="rounded-lg border border-stone-300 px-2 py-1">
+            <option value="tabla">Tabla</option>
+            <option value="tarjeta">Tarjetas</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-stone-600">
           Filas
           <select v-model.number="limit" class="rounded-lg border border-stone-300 px-2 py-1" @change="onLimitChange">
             <option :value="10">10</option>
@@ -408,7 +461,8 @@ const adjustStock = async (varianteId: number) => {
       <p v-if="formError" class="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{{ formError }}</p>
     </article>
 
-    <div class="card-surface overflow-x-auto">
+    <!-- Vista Tabla -->
+    <div v-if="vistaProductos === 'tabla'" class="card-surface overflow-x-auto">
       <table class="min-w-full text-sm">
         <thead class="bg-stone-100 text-left text-xs uppercase tracking-wide text-stone-600">
           <tr>
@@ -439,19 +493,64 @@ const adjustStock = async (varianteId: number) => {
                 <button type="button" class="button-soft" @click="startEdit(item)">Editar</button>
                 <button type="button" class="button-soft" @click="deactivate(item.id)">Desactivar</button>
                 <button type="button" class="button-soft" @click="loadVariantes(item.id)">Variantes</button>
+                <label class="button-soft cursor-pointer" :class="{ 'opacity-50': imagenSubiendo }">
+                  📷 Imagen
+                  <input type="file" accept="image/*" multiple class="hidden" :disabled="imagenSubiendo" @change="handleImageUpload(item.id, $event)" />
+                </label>
               </div>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-4 py-3 text-sm text-stone-600">
-        <p>Total: {{ totalResults }} productos</p>
-        <div class="flex items-center gap-2">
-          <button type="button" class="button-soft" :disabled="page <= 1" @click="goPrev">Anterior</button>
-          <span>Pagina {{ page }} de {{ totalPages }}</span>
-          <button type="button" class="button-soft" :disabled="page >= totalPages" @click="goNext">Siguiente</button>
+    <!-- Vista Tarjetas -->
+    <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <article
+        v-for="item in products" :key="item.id"
+        class="card-surface overflow-hidden"
+      >
+        <figure class="relative h-48 bg-stone-100">
+          <img :src="mapImage(item.imagen_principal)" :alt="item.nombre" class="w-full h-full object-cover" />
+          <span
+            class="absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-bold"
+            :class="item.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'">
+            {{ item.activo ? 'Activo' : 'Inactivo' }}
+          </span>
+          <span v-if="item.destacado" class="absolute top-2 left-2 rounded-full bg-amber-100 text-amber-700 px-2 py-0.5 text-[10px] font-bold">★ Destacado</span>
+        </figure>
+        <div class="p-4">
+          <h3 class="font-bold text-sm text-stone-900 line-clamp-2">{{ item.nombre }}</h3>
+          <p class="text-xs text-stone-500 mt-0.5">{{ item.categoria?.nombre || 'Sin categoría' }} · {{ item.genero }}</p>
+          <div class="flex items-center justify-between mt-2">
+            <span class="font-black text-stone-900">L {{ Number(item.precio).toLocaleString('es-HN') }}</span>
+            <span class="text-xs" :class="(item.variantes?.[0]?.stock || 0) <= 5 ? 'text-amber-700 font-bold' : 'text-stone-500'">
+              Stock: {{ item.variantes?.[0]?.stock ?? 0 }}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="startEdit(item)">Editar</button>
+            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="toggleFeatured(item)">
+              {{ item.destacado ? 'No destacar' : 'Destacar' }}
+            </button>
+            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="deactivate(item.id)">Desactivar</button>
+            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="loadVariantes(item.id)">Variantes</button>
+            <label class="button-soft text-xs !py-1 !px-2 cursor-pointer" :class="{ 'opacity-50': imagenSubiendo }">
+              📷
+              <input type="file" accept="image/*" multiple class="hidden" :disabled="imagenSubiendo" @change="handleImageUpload(item.id, $event)" />
+            </label>
+          </div>
         </div>
+      </article>
+    </div>
+    <p v-if="imagenError" class="text-sm text-rose-600 mt-2">{{ imagenError }}</p>
+
+    <div class="card-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-stone-600">
+      <p>Total: {{ totalResults }} productos</p>
+      <div class="flex items-center gap-2">
+        <button type="button" class="button-soft" :disabled="page <= 1" @click="goPrev">Anterior</button>
+        <span>Pagina {{ page }} de {{ totalPages }}</span>
+        <button type="button" class="button-soft" :disabled="page >= totalPages" @click="goNext">Siguiente</button>
       </div>
     </div>
 

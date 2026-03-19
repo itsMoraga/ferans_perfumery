@@ -5,7 +5,7 @@ definePageMeta({ layout: 'default' })
 const { registrar, cargando } = useClienteAuth()
 
 const nombre = ref('')
-const telefono = ref('')
+const telefonoDigitos = ref('')
 const email = ref('')
 const password = ref('')
 const confirmarPassword = ref('')
@@ -14,16 +14,44 @@ const errorMsg = ref('')
 const successMsg = ref('')
 const mostrarPassword = ref(false)
 
+// Teléfono Honduras: XXXX-XXXX con prefijo fijo +504
+const telefonoCompleto = computed(() =>
+  telefonoDigitos.value ? `+504${telefonoDigitos.value}` : ''
+)
+const soloNumerosTel = (e: KeyboardEvent) => {
+  if (!/^[0-9]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
+    e.preventDefault()
+  }
+}
+const formatearTelefono = () => {
+  let val = telefonoDigitos.value.replace(/\D/g, '').substring(0, 8)
+  if (val.length > 4) val = val.substring(0, 4) + '-' + val.substring(4)
+  telefonoDigitos.value = val
+}
+
 async function handleRegistro() {
   errorMsg.value = ''
   successMsg.value = ''
 
-  if (!nombre.value || !telefono.value || !password.value) {
+  if (!nombre.value.trim() || !telefonoDigitos.value || !password.value) {
     errorMsg.value = 'Nombre, teléfono y contraseña son obligatorios'
     return
   }
-  if (password.value.length < 6) {
-    errorMsg.value = 'La contraseña debe tener al menos 6 caracteres'
+  if (!/^[a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s]{2,}$/.test(nombre.value.trim())) {
+    errorMsg.value = 'El nombre solo puede contener letras y espacios'
+    return
+  }
+  const digitsOnly = telefonoDigitos.value.replace('-', '')
+  if (digitsOnly.length !== 8) {
+    errorMsg.value = 'Ingresa un número de teléfono válido (XXXX-XXXX)'
+    return
+  }
+  if (ciudad.value.trim() && !/^[a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s]+$/.test(ciudad.value.trim())) {
+    errorMsg.value = 'La ciudad solo puede contener letras y espacios'
+    return
+  }
+  if (password.value.length < 8) {
+    errorMsg.value = 'La contraseña debe tener al menos 8 caracteres'
     return
   }
   if (confirmarPassword.value && password.value !== confirmarPassword.value) {
@@ -34,7 +62,7 @@ async function handleRegistro() {
   try {
     const res = await registrar({
       nombre: nombre.value.trim(),
-      telefono: telefono.value.trim(),
+      telefono: telefonoCompleto.value,
       email: email.value.trim() || undefined,
       password: password.value,
       ciudad: ciudad.value.trim() || undefined,
@@ -78,11 +106,25 @@ async function handleRegistro() {
             <input v-model="nombre" type="text" placeholder="Tu nombre" class="input input-bordered w-full" required autocomplete="name" />
           </label>
 
-          <!-- Teléfono -->
-          <label class="form-control">
+          <!-- Teléfono Honduras -->
+          <div class="form-control">
             <div class="label pb-1"><span class="label-text text-sm font-medium">Teléfono *</span></div>
-            <input v-model="telefono" type="tel" placeholder="+58 412 000 0000" class="input input-bordered w-full" required autocomplete="tel" />
-          </label>
+            <div class="join w-full">
+              <span class="join-item btn btn-disabled font-mono text-sm bg-base-200 border border-base-300 px-3">+504</span>
+              <input
+                v-model="telefonoDigitos"
+                type="tel"
+                placeholder="9999-9999"
+                class="input input-bordered join-item flex-1 font-mono"
+                maxlength="9"
+                required
+                autocomplete="tel"
+                @input="formatearTelefono"
+                @keypress="soloNumerosTel"
+              />
+            </div>
+            <div class="label pt-1"><span class="label-text-alt text-xs text-base-content/50">Formato: 9999-9999</span></div>
+          </div>
 
           <!-- Email (opcional) -->
           <label class="form-control">
@@ -99,7 +141,7 @@ async function handleRegistro() {
               <span class="label-text text-sm font-medium">Ciudad</span>
               <span class="label-text-alt text-xs text-base-content/50">opcional</span>
             </div>
-            <input v-model="ciudad" type="text" placeholder="Caracas" class="input input-bordered w-full" autocomplete="address-level2" />
+            <input v-model="ciudad" type="text" placeholder="Tegucigalpa" class="input input-bordered w-full" autocomplete="address-level2" />
           </label>
 
           <!-- Contraseña -->
@@ -109,7 +151,7 @@ async function handleRegistro() {
               <input
                 v-model="password"
                 :type="mostrarPassword ? 'text' : 'password'"
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 class="input input-bordered w-full pr-10"
                 required
                 autocomplete="new-password"

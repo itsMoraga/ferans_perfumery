@@ -184,11 +184,13 @@ const addToCart = (id: number) => {
             class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md transition-shadow overflow-hidden group"
           >
             <figure class="overflow-hidden h-52">
-              <img
-                :src="mapImage(item.imagen_principal)"
-                :alt="item.nombre"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
+              <NuxtLink :to="`/producto/${item.slug}`" class="block w-full h-full">
+                <img
+                  :src="mapImage(item.imagen_principal)"
+                  :alt="item.nombre"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+              </NuxtLink>
             </figure>
             <div class="card-body p-4">
               <div class="flex gap-1.5 flex-wrap mb-1">

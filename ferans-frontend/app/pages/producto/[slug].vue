@@ -67,6 +67,26 @@ const promedioCalificacion = computed(() => {
   return (suma / resenas.value.length).toFixed(1)
 })
 
+// Filtros de reseñas
+const resenasOrden = ref<'reciente' | 'antigua' | 'mejor'>('reciente')
+const filtroAutorTexto = ref('')
+
+const resenasFiltradas = computed(() => {
+  let list = [...(resenas.value ?? [])]
+  if (filtroAutorTexto.value.trim()) {
+    const q = filtroAutorTexto.value.trim().toLowerCase()
+    list = list.filter(r => (r.autor ?? '').toLowerCase().includes(q))
+  }
+  if (resenasOrden.value === 'reciente') {
+    list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  } else if (resenasOrden.value === 'antigua') {
+    list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+  } else {
+    list.sort((a, b) => b.calificacion - a.calificacion)
+  }
+  return list
+})
+
 const { isAuthenticated, token: clienteToken } = useClienteAuth()
 
 const form = reactive({ calificacion: 0, comentario: '' })
@@ -235,8 +255,23 @@ const enviarResena = async () => {
         <span class="text-sm font-bold text-base-content/50 uppercase tracking-widest">Reseñas</span>
       </div>
 
-      <div v-if="resenas.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-6">
-        <div v-for="r in resenas" :key="r.id" class="card bg-base-100 border border-base-300 shadow-sm">
+      <!-- Filtros -->
+      <div v-if="resenas.length > 1" class="flex flex-wrap gap-2 items-center mt-6 mb-2">
+        <input
+          v-model="filtroAutorTexto"
+          type="text"
+          placeholder="Buscar por autor..."
+          class="input input-bordered input-sm w-44"
+        />
+        <select v-model="resenasOrden" class="select select-bordered select-sm">
+          <option value="reciente">Más recientes</option>
+          <option value="antigua">Más antiguas</option>
+          <option value="mejor">Mejor calificación</option>
+        </select>
+      </div>
+
+      <div v-if="resenas.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mt-4">
+        <div v-for="r in resenasFiltradas" :key="r.id" class="card bg-base-100 border border-base-300 shadow-sm">
           <div class="card-body p-4">
             <div class="flex items-start justify-between gap-2">
               <p class="font-bold text-sm">{{ r.autor }}</p>
@@ -269,7 +304,8 @@ const enviarResena = async () => {
         <!-- Autenticado -->
         <div v-else class="card bg-base-100 border border-base-300 shadow-sm">
           <div class="card-body p-6">
-            <h3 class="font-bold mb-4">Deja tu reseña</h3>
+            <h3 class="font-bold mb-1">Deja tu reseña</h3>
+            <p class="text-xs text-base-content/50 mb-4">ℹ️ Solo clientes que hayan recibido el producto pueden publicar una reseña.</p>
             <form class="space-y-4" @submit.prevent="enviarResena">
               <div class="form-control">
                 <label class="label">

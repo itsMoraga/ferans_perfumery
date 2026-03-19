@@ -98,7 +98,7 @@ export const useClienteAuth = () => {
   const logout = () => {
     token.value = null
     cliente.value = null
-    navigateTo('/cuenta/login')
+    navigateTo('/cuenta/login', { replace: true })
   }
 
   // ── Reenviar verificación ──────────────────────────────────────────────────
