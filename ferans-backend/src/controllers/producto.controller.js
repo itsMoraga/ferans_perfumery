@@ -7,9 +7,12 @@ const Producto = require('../models/producto.model');
 const Variante = require('../models/variante.model');
 
 const listar = catchAsync(async (req, res) => {
-  const { categoria, genero, buscar, minPrecio, maxPrecio, destacado, page = 1, limit = 20 } = req.query;
+  const { categoria, genero, buscar, minPrecio, maxPrecio, destacado, incluirInactivos, page = 1, limit = 20 } = req.query;
 
-  const where = { activo: true };
+  const where = {};
+  if (!incluirInactivos || incluirInactivos === 'false') {
+    where.activo = true;
+  }
 
   if (genero) where.genero = genero;
   if (destacado) where.destacado = true;

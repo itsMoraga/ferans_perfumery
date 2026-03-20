@@ -28,6 +28,7 @@ const filters = reactive({
   categoria: getQueryValue('categoria') || '',
   genero: (['Hombre', 'Mujer', 'Unisex'].includes(initialGenero || '') ? initialGenero : '') as '' | 'Hombre' | 'Mujer' | 'Unisex',
   destacado: ['true', '1'].includes((getQueryValue('destacado') || '').toLowerCase()),
+  inactivos: ['true', '1'].includes((getQueryValue('inactivos') || '').toLowerCase()),
 })
 
 const syncQuery = async () => {
@@ -40,6 +41,7 @@ const syncQuery = async () => {
   if (filters.categoria) query.categoria = filters.categoria
   if (filters.genero) query.genero = filters.genero
   if (filters.destacado) query.destacado = 'true'
+  if (filters.inactivos) query.inactivos = 'true'
 
   await router.replace({ query })
 }
@@ -54,6 +56,7 @@ const buildProductsPath = () => {
   if (filters.categoria) params.append('categoria', filters.categoria)
   if (filters.genero) params.append('genero', filters.genero)
   if (filters.destacado) params.append('destacado', 'true')
+  if (filters.inactivos) params.append('incluirInactivos', 'true')
 
   return `/productos?${params.toString()}`
 }
@@ -77,10 +80,11 @@ const activeFilterCount = computed(() => {
   if (filters.categoria) count += 1
   if (filters.genero) count += 1
   if (filters.destacado) count += 1
+  if (filters.inactivos) count += 1
   return count
 })
 const activeFilterChips = computed(() => {
-  const chips: Array<{ key: 'buscar' | 'categoria' | 'genero' | 'destacado'; label: string }> = []
+  const chips: Array<{ key: 'buscar' | 'categoria' | 'genero' | 'destacado' | 'inactivos'; label: string }> = []
   if (filters.buscar.trim()) chips.push({ key: 'buscar', label: `Buscar: ${filters.buscar.trim()}` })
   if (filters.categoria) {
     const cat = categorias.value.find((item) => item.slug === filters.categoria)
@@ -88,6 +92,7 @@ const activeFilterChips = computed(() => {
   }
   if (filters.genero) chips.push({ key: 'genero', label: `Genero: ${filters.genero}` })
   if (filters.destacado) chips.push({ key: 'destacado', label: 'Solo destacados' })
+  if (filters.inactivos) chips.push({ key: 'inactivos', label: 'Incluir inactivos' })
   return chips
 })
 const selectedProductId = ref<number | null>(null)
@@ -278,6 +283,11 @@ const deactivate = async (id: number) => {
   await refresh()
 }
 
+const toggleActivo = async (item: ProductoAdmin) => {
+  await auth.updateProduct(item.id, { activo: !item.activo })
+  await refresh()
+}
+
 const goPrev = async () => {
   if (page.value <= 1) return
   page.value -= 1
@@ -309,16 +319,17 @@ const clearFilters = async () => {
   filters.categoria = ''
   filters.genero = ''
   filters.destacado = false
+  filters.inactivos = false
   page.value = 1
-  await syncQuery()
   await refresh()
 }
 
-const removeFilter = async (key: 'buscar' | 'categoria' | 'genero' | 'destacado') => {
+const removeFilter = async (key: 'buscar' | 'categoria' | 'genero' | 'destacado' | 'inactivos') => {
   if (key === 'buscar') filters.buscar = ''
   if (key === 'categoria') filters.categoria = ''
   if (key === 'genero') filters.genero = ''
   if (key === 'destacado') filters.destacado = false
+  if (key === 'inactivos') filters.inactivos = false
   page.value = 1
   await syncQuery()
   await refresh()
@@ -443,6 +454,10 @@ const adjustStock = async (varianteId: number) => {
           <input v-model="filters.destacado" type="checkbox" class="h-4 w-4" />
           Solo destacados
         </label>
+        <label class="flex items-center gap-2 rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-700">
+          <input v-model="filters.inactivos" type="checkbox" class="h-4 w-4" />
+          Incluir inactivos
+        </label>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" class="button-brand" @click="applyFilters">Aplicar filtros</button>
@@ -565,7 +580,9 @@ const adjustStock = async (varianteId: number) => {
                   {{ item.destacado ? 'Quitar destacado' : 'Destacar' }}
                 </button>
                 <button type="button" class="button-soft" @click="startEdit(item)">Editar</button>
-                <button type="button" class="button-soft" @click="deactivate(item.id)">Desactivar</button>
+                <button type="button" class="button-soft" @click="toggleActivo(item)">
+                  {{ item.activo ? 'Desactivar' : 'Activar' }}
+                </button>
                 <button type="button" class="button-soft" @click="loadVariantes(item.id)">Variantes</button>
                 <label class="button-soft cursor-pointer" :class="{ 'opacity-50': imagenSubiendo }">
                   📷 Imagen
@@ -607,7 +624,9 @@ const adjustStock = async (varianteId: number) => {
             <button type="button" class="button-soft text-xs !py-1 !px-2" @click="toggleFeatured(item)">
               {{ item.destacado ? 'No destacar' : 'Destacar' }}
             </button>
-            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="deactivate(item.id)">Desactivar</button>
+            <button type="button" class="button-soft text-xs !py-1 !px-2" @click="toggleActivo(item)">
+              {{ item.activo ? 'Desactivar' : 'Activar' }}
+            </button>
             <button type="button" class="button-soft text-xs !py-1 !px-2" @click="loadVariantes(item.id)">Variantes</button>
             <label class="button-soft text-xs !py-1 !px-2 cursor-pointer" :class="{ 'opacity-50': imagenSubiendo }">
               📷
