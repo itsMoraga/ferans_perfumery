@@ -18,7 +18,6 @@ const categorias = [
 const beneficios = [
   { icono: '🚚', titulo: 'Envío a todo Honduras', desc: 'Entrega rápida y segura en todo el país.' },
   { icono: '💬', titulo: 'Atención por WhatsApp', desc: 'Respuesta inmediata. Pedidos directos.' },
-  { icono: '🔄', titulo: 'Contra entrega', desc: 'Paga cuando recibas tu pedido.' },
   { icono: '✨', titulo: '100% originales', desc: 'Fragancias auténticas garantizadas.' },
 ]
 </script>
