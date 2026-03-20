@@ -108,6 +108,7 @@ const vistaProductos = ref<'tabla' | 'tarjeta'>('tabla')
 // Subir imagen del producto
 const imagenSubiendo = ref(false)
 const imagenError = ref('')
+const pendingImageFile = ref<File | null>(null)
 
 const subirImagenProducto = async (productId: number, file: File) => {
   imagenSubiendo.value = true
@@ -201,8 +202,17 @@ const create = async () => {
 
     if (editingProductId.value) {
       await auth.updateProduct(editingProductId.value, payload)
+      if (pendingImageFile.value) {
+        const url = await subirImagenProducto(editingProductId.value, pendingImageFile.value)
+        if (url) form.imagen_principal = url
+        pendingImageFile.value = null
+      }
     } else {
-      await auth.createProduct(payload)
+      const newProduct = await auth.createProduct(payload) as { id: number }
+      if (pendingImageFile.value && newProduct?.id) {
+        await subirImagenProducto(newProduct.id, pendingImageFile.value)
+        pendingImageFile.value = null
+      }
     }
 
     resetForm()
@@ -225,6 +235,7 @@ const resetForm = () => {
   form.genero = 'Unisex'
   form.imagen_principal = ''
   form.categoria_id = 0
+  pendingImageFile.value = null
 }
 
 const startEdit = (item: ProductoAdmin) => {
@@ -238,6 +249,8 @@ const startEdit = (item: ProductoAdmin) => {
   form.imagen_principal = item.imagen_principal || ''
   form.categoria_id = item.categoria_id
   formError.value = ''
+  pendingImageFile.value = null
+  loadVariantes(item.id)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -467,14 +480,31 @@ const adjustStock = async (varianteId: number) => {
         <div>
           <label class="block text-xs font-semibold text-stone-600 mb-1">Imagen principal</label>
           <div class="flex gap-2">
-            <input v-model="form.imagen_principal" type="text" placeholder="https://... o sube un archivo" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm flex-1" />
-            <label v-if="editingProductId" class="button-soft cursor-pointer whitespace-nowrap" :class="{ 'opacity-50': imagenSubiendo }" title="Subir imagen">
-              📷 Subir
-              <input type="file" accept="image/*" class="hidden" :disabled="imagenSubiendo" @change="async (e) => { const url = await subirImagenProducto(editingProductId!, (e.target as HTMLInputElement).files![0]); if (url) form.imagen_principal = url; (e.target as HTMLInputElement).value = '' }" />
+            <input v-model="form.imagen_principal" type="text" placeholder="https://... o selecciona un archivo" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm flex-1" />
+            <label class="button-soft cursor-pointer whitespace-nowrap" :class="{ 'opacity-50': imagenSubiendo }" title="Seleccionar imagen local">
+              📷 {{ editingProductId ? 'Subir' : 'Seleccionar' }}
+              <input
+                type="file"
+                accept="image/*"
+                class="hidden"
+                :disabled="imagenSubiendo"
+                @change="async (e) => {
+                  const file = (e.target as HTMLInputElement).files?.[0]
+                  if (!file) return
+                  if (editingProductId) {
+                    const url = await subirImagenProducto(editingProductId, file)
+                    if (url) form.imagen_principal = url
+                  } else {
+                    pendingImageFile = file
+                  }
+                  ;(e.target as HTMLInputElement).value = ''
+                }"
+              />
             </label>
           </div>
-          <p v-if="editingProductId" class="text-xs text-stone-400 mt-1">Sube una imagen o escribe la URL directamente</p>
-          <p v-else class="text-xs text-stone-400 mt-1">Escribe la URL ahora. Podrás subir imagen desde la lista una vez creado.</p>
+          <p v-if="pendingImageFile && !editingProductId" class="text-xs text-emerald-600 mt-1">✓ {{ pendingImageFile.name }} — se subirá al crear el producto</p>
+          <p v-else-if="editingProductId" class="text-xs text-stone-400 mt-1">Sube una imagen o escribe la URL directamente</p>
+          <p v-else class="text-xs text-stone-400 mt-1">Escribe la URL o selecciona un archivo local</p>
         </div>
       </div>
       <textarea v-model="form.descripcion_corta" rows="2" placeholder="Descripcion corta" class="mt-3 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
