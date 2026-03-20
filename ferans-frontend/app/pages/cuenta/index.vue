@@ -92,6 +92,7 @@ const repetirPedido = (pedido: any) => {
       name: d.producto.nombre,
       price: Number(d.precio_unitario),
       image: d.producto.imagen_principal || '',
+      stock: d.producto?.variantes?.[0]?.stock ?? 999,
     })
     cartStore.setQuantity(itemId, d.cantidad)
   }
