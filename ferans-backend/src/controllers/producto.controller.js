@@ -83,4 +83,15 @@ const eliminar = catchAsync(async (req, res) => {
   res.status(httpStatus.NO_CONTENT).send();
 });
 
-module.exports = { listar, obtener, crear, actualizar, eliminar };
+const subirImagen = catchAsync(async (req, res) => {
+  const producto = await Producto.findByPk(req.params.id);
+  if (!producto) throw new ApiError(httpStatus.NOT_FOUND, 'Producto no encontrado');
+  if (!req.file) throw new ApiError(httpStatus.BAD_REQUEST, 'No se recibió ninguna imagen');
+
+  const appUrl = process.env.APP_URL || 'http://localhost:4000';
+  const url = `${appUrl}/uploads/productos/${req.file.filename}`;
+  await producto.update({ imagen_principal: url });
+  res.json({ url });
+});
+
+module.exports = { listar, obtener, crear, actualizar, eliminar, subirImagen };

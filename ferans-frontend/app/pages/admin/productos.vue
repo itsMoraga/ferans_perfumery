@@ -146,7 +146,7 @@ const mapImage = (url?: string | null) => {
   if (!url) return '/placeholder-product.png'
   if (url.startsWith('http')) return url
   const config = useRuntimeConfig()
-  return `${config.public.apiBase?.replace('/api', '')}${url}`
+  return `${config.public.apiBase?.replace('/v1', '')}${url}`
 }
 
 const form = reactive({
@@ -495,7 +495,7 @@ const adjustStock = async (varianteId: number) => {
                     const url = await subirImagenProducto(editingProductId, file)
                     if (url) form.imagen_principal = url
                   } else {
-                    pendingImageFile = file
+                    pendingImageFile.value = file
                   }
                   ;(e.target as HTMLInputElement).value = ''
                 }"
