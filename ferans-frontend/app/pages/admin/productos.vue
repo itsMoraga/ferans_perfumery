@@ -119,7 +119,7 @@ const subirImagenProducto = async (productId: number, file: File) => {
     const config = useRuntimeConfig()
     const res = await $fetch<{ url: string }>(`${config.public.apiBase}/productos/${productId}/imagen`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${auth.token.value}` },
+      headers: { Authorization: `Bearer ${auth.accessToken.value}` },
       body: formData,
     })
     await refresh()
@@ -157,7 +157,8 @@ const form = reactive({
   precio: null as number | null,
   genero: 'Unisex' as 'Hombre' | 'Mujer' | 'Unisex',
   imagen_principal: '',
-  categoria_id: 0
+  categoria_id: 0,
+  stock: 0
 })
 
 const saving = ref(false)
@@ -207,11 +208,22 @@ const create = async () => {
         if (url) form.imagen_principal = url
         pendingImageFile.value = null
       }
+      // Actualizar stock de la variante principal
+      const vars = await auth.listVariantesByProducto(editingProductId.value)
+      if (vars.length > 0) {
+        await auth.updateVariante(vars[0].id, { stock: form.stock })
+      } else {
+        await auth.createVariante({ producto_id: editingProductId.value, etiqueta: 'Default', stock: form.stock })
+      }
     } else {
       const newProduct = await auth.createProduct(payload) as { id: number }
-      if (pendingImageFile.value && newProduct?.id) {
-        await subirImagenProducto(newProduct.id, pendingImageFile.value)
-        pendingImageFile.value = null
+      if (newProduct?.id) {
+        if (pendingImageFile.value) {
+          await subirImagenProducto(newProduct.id, pendingImageFile.value)
+          pendingImageFile.value = null
+        }
+        // Crear variante por defecto con el stock indicado
+        await auth.createVariante({ producto_id: newProduct.id, etiqueta: 'Default', stock: form.stock })
       }
     }
 
@@ -235,6 +247,7 @@ const resetForm = () => {
   form.genero = 'Unisex'
   form.imagen_principal = ''
   form.categoria_id = 0
+  form.stock = 0
   pendingImageFile.value = null
 }
 
@@ -248,6 +261,7 @@ const startEdit = (item: ProductoAdmin) => {
   form.genero = item.genero
   form.imagen_principal = item.imagen_principal || ''
   form.categoria_id = item.categoria_id
+  form.stock = item.variantes?.[0]?.stock ?? 0
   formError.value = ''
   pendingImageFile.value = null
   loadVariantes(item.id)
@@ -468,6 +482,10 @@ const adjustStock = async (varianteId: number) => {
             <option :value="0">Selecciona categoría</option>
             <option v-for="cat in categorias" :key="cat.id" :value="cat.id">{{ cat.nombre }}</option>
           </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Stock *</label>
+          <input v-model.number="form.stock" type="number" min="0" placeholder="Ej: 50" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-stone-600 mb-1">Género</label>
